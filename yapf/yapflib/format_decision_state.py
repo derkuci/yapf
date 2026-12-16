@@ -318,8 +318,7 @@ class FormatDecisionState(object):
         open_bracket = logical_line.IsSurroundedByBrackets(current)
         if open_bracket:
           if open_bracket.value in '[{':
-            if not self._FitsOnLine(open_bracket,
-                                    open_bracket.matching_bracket):
+            if not self._ContainerFitsOnStartLine(open_bracket):
               return True
           elif tok.value == '(':
             if not self._FitsOnLine(current, tok.matching_bracket):

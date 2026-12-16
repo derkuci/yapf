@@ -2816,6 +2816,34 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
     llines = yapf_test_helper.ParseAndUnwrap(unformatted_code)
     self.assertCodeEqual(expected_code, reformatter.Reformat(llines))
 
+  def testKeepFittingListsOfCallsOnOneLine(self):
+    unformatted_code = textwrap.dedent("""\
+        paths = [
+            (solid, stroke_width, [Point(10, 20),
+                                   Point(30, 40), start, end]),
+            (
+                dashed, stroke_width,
+                [Point(10, 20), Point(30, 40),
+                 Point(50, 60), start, end]),
+        ]
+    """)
+    expected_code = textwrap.dedent("""\
+        paths = [
+            (solid, stroke_width, [Point(10, 20), Point(30, 40), start, end]),
+            (
+                dashed, stroke_width,
+                [Point(10, 20), Point(30, 40), Point(50, 60), start, end]),
+        ]
+    """)
+    try:
+      style.SetGlobalStyle(
+          style.CreateStyleFromConfig(
+              '{based_on_style: google, split_before_first_argument: True}'))
+      llines = yapf_test_helper.ParseAndUnwrap(unformatted_code)
+      self.assertCodeEqual(expected_code, reformatter.Reformat(llines))
+    finally:
+      style.SetGlobalStyle(style.CreateYapfStyle())
+
   def testEllipses(self):
     unformatted_code = textwrap.dedent("""\
         X=...
