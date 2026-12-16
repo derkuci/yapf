@@ -10,17 +10,33 @@ on:
 jobs:
   build:
     runs-on: ${{ matrix.os }}
+    container: ${{ matrix.container || '' }}
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.8", "3.11", "3.12"]  # no particular need for 3.9 or 3.10
-        os: [macos-latest, ubuntu-latest, windows-latest]
+        python-version: ["3.9", "3.12"]
+        os: [macos-latest, windows-latest]
+        include:
+          - os: ubuntu-latest
+          - os: ubuntu-latest
+            container: quay.io/rockylinux/rockylinux:9
+          - os: ubuntu-latest
+            container: quay.io/rockylinux/rockylinux:10
     steps:
+    - name: Install Git on Rocky Linux
+      if: matrix.container
+      run: dnf -y install git-core
     - uses: actions/checkout@eef61447b9ff4aafe5dcd4e0bbf5d482be7e7871  # v4.2.1
     - name: Set up Python ${{ matrix.python-version }}
+      if: runner.os != 'Linux'
       uses: actions/setup-python@82c7e631bb3cdc910f68e0081d67478d79c6982d  # v4.6.0
       with:
         python-version: ${{ matrix.python-version }}
+    - name: Use the system Python on Linux
+      if: runner.os == 'Linux'
+      run: |
+        python3 -m venv /tmp/venv
+        echo /tmp/venv/bin >> "$GITHUB_PATH"
     - name: Upgrade pip
       run: >-
         python -m pip install
