@@ -22,6 +22,8 @@ jobs:
             container: quay.io/rockylinux/rockylinux:9
           - os: ubuntu-latest
             container: quay.io/rockylinux/rockylinux:10
+    env:
+      PYTHON: ${{ matrix.python-version && 'python' || '/tmp/venv/bin/python' }}
     steps:
     - name: Install Git on Rocky Linux
       if: matrix.container
@@ -34,20 +36,10 @@ jobs:
         python-version: ${{ matrix.python-version }}
     - name: Use the system Python on Linux
       if: runner.os == 'Linux'
-      run: |
-        python3 -m venv /tmp/venv
-        echo /tmp/venv/bin >> "$GITHUB_PATH"
+      run: python3 -m venv /tmp/venv
     - name: Upgrade pip
-      run: >-
-        python -m pip install
-        --upgrade
-        --disable-pip-version-check
-        pip
+      run: ${{ env.PYTHON }} -m pip install --upgrade --disable-pip-version-check pip
     - name: Perform package installs
-      run: >-
-        pip install
-        .
-        pytest
-        pytest-cov
+      run: ${{ env.PYTHON }} -m pip install . pytest pytest-cov
     - name: Test with pytest
-      run: pytest
+      run: ${{ env.PYTHON }} -m pytest
