@@ -61,10 +61,8 @@ def UnwrapPyTree(tree):
 
 
 # Grammar tokens considered as whitespace for the purpose of unwrapping.
-_WHITESPACE_TOKENS = frozenset([
-    grammar_token.NEWLINE, grammar_token.DEDENT, grammar_token.INDENT,
-    grammar_token.ENDMARKER
-])
+_WHITESPACE_TOKENS = frozenset([grammar_token.NEWLINE, grammar_token.DEDENT,
+                                grammar_token.INDENT, grammar_token.ENDMARKER])
 
 
 class PyTreeUnwrapper(pytree_visitor.PyTreeVisitor):

@@ -262,10 +262,9 @@ def _CreateCommentsFromPrefix(comment_prefix,
 # line, not on the same line with other code), it's important to insert it into
 # an appropriate parent of the node it's attached to. An appropriate parent
 # is the first "standalone line node" in the parent chain of a node.
-_STANDALONE_LINE_NODES = frozenset([
-    'suite', 'if_stmt', 'while_stmt', 'for_stmt', 'try_stmt', 'with_stmt',
-    'funcdef', 'classdef', 'decorated', 'file_input'
-])
+_STANDALONE_LINE_NODES = frozenset(
+    ['suite', 'if_stmt', 'while_stmt', 'for_stmt', 'try_stmt', 'with_stmt',
+     'funcdef', 'classdef', 'decorated', 'file_input'])
 
 
 def _FindNodeWithStandaloneLineParent(node):

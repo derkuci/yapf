@@ -282,9 +282,9 @@ class PytreeUnwrapperTest(yapf_test_helper.YAPFTest):
         ]
     """)
     llines = yapf_test_helper.ParseAndUnwrap(code)
-    self._CheckLogicalLines(llines, [(0, [
-        'a', '=', '[', "'a'", ',', "'b'", ',', "'c'", ',', '# hello world', ']'
-    ])])
+    self._CheckLogicalLines(llines, [(0,
+                                      ['a', '=', '[', "'a'", ',', "'b'", ',',
+                                       "'c'", ',', '# hello world', ']'])])
 
 
 class MatchBracketsTest(yapf_test_helper.YAPFTest):
