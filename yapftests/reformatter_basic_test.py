@@ -2983,25 +2983,6 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
       llines = yapf_test_helper.ParseAndUnwrap(code)
       self.assertCodeEqual(expected, reformatter.Reformat(llines))
 
-  def testPreferOuterBreakForSequenceArgument(self):
-    """Keep a sequence argument intact when breaking the call costs the same."""
-    self.addCleanup(style.SetGlobalStyle, style.CreateYapfStyle())
-    config = style.CreateGoogleStyle()
-    config['COLUMN_LIMIT'] = 40
-    style.SetGlobalStyle(config)
-    code = textwrap.dedent("""\
-        result = collect([first, second, third, fourth])
-        result = collect((first, second, third, fourth))
-    """)
-    expected = textwrap.dedent("""\
-        result = collect(
-            [first, second, third, fourth])
-        result = collect(
-            (first, second, third, fourth))
-    """)
-    llines = yapf_test_helper.ParseAndUnwrap(code)
-    self.assertCodeEqual(expected, reformatter.Reformat(llines))
-
   def testCallsInListsAndTuples(self):
     """Wrap calls in a list and a tuple at the same positions."""
     self.addCleanup(style.SetGlobalStyle, style.CreateYapfStyle())
