@@ -70,8 +70,7 @@ class ComprehensionState(object):
     return ('[opening_bracket::%s, for_token::%s, has_split_at_for::%s,'
             ' has_interior_split::%s, has_trivial_expr::%s]' %
             (self.opening_bracket, self.for_token, self.has_split_at_for,
-             self.has_interior_split,
-             self.HasTrivialExpr()))
+             self.has_interior_split, self.HasTrivialExpr()))
 
   def __eq__(self, other):
     return hash(self) == hash(other)

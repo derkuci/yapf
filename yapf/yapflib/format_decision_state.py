@@ -119,8 +119,7 @@ class FormatDecisionState(object):
 
   def __repr__(self):
     return ('column::%d, next_token::%s, paren_level::%d, stack::[\n\t%s' %
-            (self.column,
-             repr(self.next_token), self.paren_level,
+            (self.column, repr(self.next_token), self.paren_level,
              '\n\t'.join(repr(s) for s in self.stack) + ']'))
 
   def CanSplit(self, must_split):
@@ -281,41 +280,21 @@ class FormatDecisionState(object):
     first_element = (
         IsContainerOpening(previous.node) and
         not (pprevious and pprevious.OpensScope()))
-    if ((current.is_name or current.is_string) and
-        (previous.value == ',' or first_element)):
-      # If the list has function calls in it and the full list itself cannot
-      # fit on the line, then we want to split. Otherwise, we'll get something
-      # like this:
-      #
-      #     X = [
-      #         Bar(xxx='some string',
-      #             yyy='another long string',
-      #             zzz='a third long string'), Bar(
-      #                 xxx='some string',
-      #                 yyy='another long string',
-      #                 zzz='a third long string')
-      #     ]
-      #
-      # or when a string formatting syntax.
-      func_call_or_string_format = False
+    if self.paren_level and (previous.value == ',' or first_element):
       tok = current.next_token
       if current.is_name:
         while tok and (tok.is_name or tok.value == '.'):
           tok = tok.next_token
-        func_call_or_string_format = tok and _OpensArgumentList(tok)
+        if (tok and _OpensArgumentList(tok) and
+            not self._FitsOnLine(current, tok.matching_bracket)):
+          return True
       elif current.is_string:
         while tok and tok.is_string:
           tok = tok.next_token
-        func_call_or_string_format = tok and tok.value == '%'
-      if func_call_or_string_format:
-        open_bracket = logical_line.IsSurroundedByBrackets(current)
-        if open_bracket and IsContainerOpening(open_bracket.node):
-          if (tok.value == '%' or NodeName(current.node.parent.parent)
-              in {'atom', 'listmaker', 'testlist_gexp', 'dictsetmaker'}):
-            return not self._ContainerFitsOnStartLine(open_bracket)
-        elif open_bracket and tok.value == '(':
-          if not self._FitsOnLine(current, tok.matching_bracket):
-            return True
+        if tok and tok.value == '%':
+          opening = logical_line.IsSurroundedByBrackets(current)
+          if opening and IsContainerOpening(opening.node):
+            return not self._ContainerFitsOnStartLine(opening)
 
     if (previous.value == ',' and current.value in '([' and
         IsContainerOpening(current.node) and

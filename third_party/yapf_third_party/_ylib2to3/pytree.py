@@ -251,8 +251,8 @@ class Node(Base):
 
   def __repr__(self):
     """Return a canonical string representation."""
-    return '%s(%s, %r)' % (self.__class__.__name__,
-                           type_repr(self.type), self.children)
+    return '%s(%s, %r)' % (self.__class__.__name__, type_repr(
+        self.type), self.children)
 
   def __unicode__(self):
     """

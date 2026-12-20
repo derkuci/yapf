@@ -134,12 +134,10 @@ def FromImport(package_name, name_leafs):
     # Pull the leaves out of their old tree
     leaf.remove()
 
-  children = [
-      Leaf(token.NAME, 'from'),
-      Leaf(token.NAME, package_name, prefix=' '),
-      Leaf(token.NAME, 'import', prefix=' '),
-      Node(syms.import_as_names, name_leafs)
-  ]
+  children = [Leaf(token.NAME, 'from'),
+              Leaf(token.NAME, package_name, prefix=' '),
+              Leaf(token.NAME, 'import', prefix=' '),
+              Node(syms.import_as_names, name_leafs)]
   imp = Node(syms.import_from, children)
   return imp
 

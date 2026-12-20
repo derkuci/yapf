@@ -2993,22 +2993,40 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
         values = (Point(10, 20), Point(30, 40), Point(50, 60))
     """)
     expected = textwrap.dedent("""\
-        values = [
-            Point(10, 20),
-            Point(30, 40),
-            Point(50, 60)
-        ]
-        values = (
-            Point(10, 20),
-            Point(30, 40),
-            Point(50, 60)
-        )
+        values = [Point(10, 20), Point(30, 40),
+                  Point(50, 60)]
+        values = (Point(10, 20), Point(30, 40),
+                  Point(50, 60))
     """)
     for split_first in (False, True):
       config['SPLIT_BEFORE_FIRST_ARGUMENT'] = split_first
       style.SetGlobalStyle(config)
       llines = yapf_test_helper.ParseAndUnwrap(code)
       self.assertCodeEqual(expected, reformatter.Reformat(llines))
+
+  def testShortCallsInMixedContainers(self):
+    """Keep a fitting call next to its neighbors in a wrapped container."""
+    self.addCleanup(style.SetGlobalStyle, style.CreateYapfStyle())
+    config = style.CreateGoogleStyle()
+    config['COLUMN_LIMIT'] = 40
+    style.SetGlobalStyle(config)
+    code = textwrap.dedent("""\
+        values = [first, lookup(item), second, third, fourth, fifth, sixth]
+        values = (first, lookup(item), second, third, fourth, fifth, sixth)
+        values = {first, lookup(item), second, third, fourth, fifth, sixth}
+    """)
+    expected = textwrap.dedent("""\
+        values = [first, lookup(item), second,
+                  third, fourth, fifth, sixth]
+        values = (first, lookup(item), second,
+                  third, fourth, fifth, sixth)
+        values = {
+            first, lookup(item), second, third,
+            fourth, fifth, sixth
+        }
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(code)
+    self.assertCodeEqual(expected, reformatter.Reformat(llines))
 
   def testGeneratorAndListComprehensionWrapping(self):
     """A generator passed directly to sum shares the call's parentheses."""
