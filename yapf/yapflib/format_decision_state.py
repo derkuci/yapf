@@ -285,6 +285,7 @@ class FormatDecisionState(object):
       if current.is_name:
         while tok and (tok.is_name or tok.value == '.'):
           tok = tok.next_token
+        # Avoid joining multiline calls with '), Bar(' on the same line.
         if (tok and _OpensArgumentList(tok) and
             not self._FitsOnLine(current, tok.matching_bracket)):
           return True

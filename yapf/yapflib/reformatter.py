@@ -454,8 +454,9 @@ def _AnalyzeSolutionSpace(initial_state):
   the solution space (LineStates are the nodes). The algorithm tries to find
   the shortest path (the one with the lowest penalty) from 'initial_state' to
   the state where all tokens are placed. For equal penalties, prefer the path
-  whose deepest optional break is closest to the outermost level, then the
-  state inserted first.
+  whose deepest optional break is closest to the outermost level. Insertion
+  order breaks remaining ties. We enqueue the state without a line break
+  first, which favors breaking as late as possible.
 
   Arguments:
     initial_state: (format_decision_state.FormatDecisionState) The initial state

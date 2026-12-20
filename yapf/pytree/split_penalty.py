@@ -500,6 +500,7 @@ class _SplitPenaltyAssigner(pytree_visitor.PyTreeVisitor):
         prev_was_comma = True
       else:
         if prev_was_comma:
+          # Clear penalties inherited from enclosing expressions.
           _SetSplitPenalty(pytree_utils.FirstLeafNode(child), 0)
         prev_was_comma = False
 
