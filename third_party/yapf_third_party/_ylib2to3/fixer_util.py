@@ -89,8 +89,7 @@ def Number(n, prefix=None):
 def Subscript(index_node):
   """A numeric or string subscript"""
   return Node(syms.trailer,
-              [Leaf(token.LBRACE, '['), index_node,
-               Leaf(token.RBRACE, ']')])
+              [Leaf(token.LBRACE, '['), index_node, Leaf(token.RBRACE, ']')])
 
 
 def String(string, prefix=None):
@@ -118,8 +117,7 @@ def ListComp(xp, fp, it, test=None):
     inner_args.append(Node(syms.comp_if, [if_leaf, test]))
   inner = Node(syms.listmaker, [xp, Node(syms.comp_for, inner_args)])
   return Node(syms.atom,
-              [Leaf(token.LBRACE, '['), inner,
-               Leaf(token.RBRACE, ']')])
+              [Leaf(token.LBRACE, '['), inner, Leaf(token.RBRACE, ']')])
 
 
 def FromImport(package_name, name_leafs):
@@ -378,8 +376,7 @@ def touch_import(package, name, node):
   if package is None:
     import_ = Node(
         syms.import_name,
-        [Leaf(token.NAME, 'import'),
-         Leaf(token.NAME, name, prefix=' ')])
+        [Leaf(token.NAME, 'import'), Leaf(token.NAME, name, prefix=' ')])
   else:
     import_ = FromImport(package, [Leaf(token.NAME, name, prefix=' ')])
 

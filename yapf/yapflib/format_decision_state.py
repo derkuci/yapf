@@ -254,7 +254,7 @@ class FormatDecisionState(object):
           else:
             last_token = _LastTokenInLine(bracket.matching_bracket)
 
-          if not self._FitsOnLine(bracket, last_token):
+          if not self._FitsOnLine(current, last_token):
             # Split before the first element if the whole list can't fit on a
             # single line.
             self.stack[-1].split_before_closing_bracket = True
@@ -318,8 +318,7 @@ class FormatDecisionState(object):
         open_bracket = logical_line.IsSurroundedByBrackets(current)
         if open_bracket:
           if open_bracket.value in '[{':
-            if not self._FitsOnLine(open_bracket,
-                                    open_bracket.matching_bracket):
+            if not self._ContainerFitsOnStartLine(open_bracket):
               return True
           elif tok.value == '(':
             if not self._FitsOnLine(current, tok.matching_bracket):
@@ -332,7 +331,7 @@ class FormatDecisionState(object):
       open_bracket = logical_line.IsSurroundedByBrackets(current)
       if (open_bracket and open_bracket.value in '[{' and
           subtypes.SUBSCRIPT_BRACKET not in open_bracket.subtypes):
-        if not self._FitsOnLine(current, current.matching_bracket):
+        if not self._FitsThroughClosingBrackets(current):
           return True
 
     ###########################################################################
@@ -552,7 +551,7 @@ class FormatDecisionState(object):
       else:
         # Split after the opening of a container if it doesn't fit on the
         # current line.
-        if not self._FitsOnLine(previous, previous.matching_bracket):
+        if not self._FitsThroughClosingBrackets(previous):
           return True
 
     ###########################################################################
@@ -1002,6 +1001,21 @@ class FormatDecisionState(object):
 
     return cont_aligned_indent
 
+  def _FitsThroughClosingBrackets(self, opening):
+    """Include adjacent closing brackets and a trailing comma in the width."""
+    end = opening.matching_bracket
+    level = -1 if opening is self.next_token else -2
+    while end.next_token and end.next_token.ClosesScope():
+      if (self.stack[level].split_before_closing_bracket and
+          _SeparateClosingBracket(end.next_token)):
+        break
+      end = end.next_token
+      level -= 1
+    if end.next_token and end.next_token.value == ',':
+      end = end.next_token
+    width = end.total_length - self.next_token.previous_token.total_length
+    return self.column + width <= self.column_limit
+
   def _FitsOnLine(self, start, end):
     """Determines if line between start and end can fit on the current line."""
     length = end.total_length - start.total_length
@@ -1121,6 +1135,12 @@ _COMPOUND_STMTS = frozenset({
     'def',
     'class',
 })
+
+
+def _SeparateClosingBracket(closing):
+  return (style.Get('DEDENT_CLOSING_BRACKETS') or
+          style.Get('INDENT_CLOSING_BRACKETS') or
+          (style.Get('SPLIT_BEFORE_CLOSING_BRACKET') and closing.value in '}]'))
 
 
 def _IsCompoundStatement(token):
