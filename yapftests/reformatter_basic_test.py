@@ -2816,6 +2816,72 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
     llines = yapf_test_helper.ParseAndUnwrap(unformatted_code)
     self.assertCodeEqual(expected_code, reformatter.Reformat(llines))
 
+  def testNestedListFitsBeforeDedentedBracket(self):
+    """An outer closing bracket on its own line consumes no inner width."""
+    self.addCleanup(style.SetGlobalStyle, style.CreateYapfStyle())
+    config = style.CreateGoogleStyle()
+    config['COLUMN_LIMIT'] = 29
+    config['DEDENT_CLOSING_BRACKETS'] = True
+    style.SetGlobalStyle(config)
+    code = 'data = [first, [red, green, blue, black]]\n'
+    expected = textwrap.dedent("""\
+        data = [
+            first,
+            [red, green, blue, black]
+        ]
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(code)
+    self.assertCodeEqual(expected, reformatter.Reformat(llines))
+
+  def testNestedListWidthIncludesSpaceAndComma(self):
+    """Keep the inner list intact on either side of the width limit."""
+    self.addCleanup(style.SetGlobalStyle, style.CreateYapfStyle())
+    config = style.CreateGoogleStyle()
+    config['DEDENT_CLOSING_BRACKETS'] = True
+    code = 'data = [first, [red, green, blue, black], more_values, last]\n'
+    expected = textwrap.dedent("""\
+        data = [
+            first, [red, green, blue, black],
+            more_values, last
+        ]
+    """)
+    for limit in (36, 37):
+      config['COLUMN_LIMIT'] = limit
+      style.SetGlobalStyle(config)
+      result = expected
+      if limit == 36:
+        result = expected.replace('first, ', 'first,\n    ')
+      llines = yapf_test_helper.ParseAndUnwrap(code)
+      self.assertCodeEqual(result, reformatter.Reformat(llines))
+
+  def testKeepFittingListsOfCallsOnOneLine(self):
+    unformatted_code = textwrap.dedent("""\
+        paths = [
+            (solid, stroke_width, [Point(10, 20),
+                                   Point(30, 40), start, end]),
+            (
+                dashed, stroke_width,
+                [Point(10, 20), Point(30, 40),
+                 Point(50, 60), start, end]),
+        ]
+    """)
+    expected_code = textwrap.dedent("""\
+        paths = [
+            (solid, stroke_width, [Point(10, 20), Point(30, 40), start, end]),
+            (
+                dashed, stroke_width,
+                [Point(10, 20), Point(30, 40), Point(50, 60), start, end]),
+        ]
+    """)
+    try:
+      style.SetGlobalStyle(
+          style.CreateStyleFromConfig(
+              '{based_on_style: google, split_before_first_argument: True}'))
+      llines = yapf_test_helper.ParseAndUnwrap(unformatted_code)
+      self.assertCodeEqual(expected_code, reformatter.Reformat(llines))
+    finally:
+      style.SetGlobalStyle(style.CreateYapfStyle())
+
   def testEllipses(self):
     unformatted_code = textwrap.dedent("""\
         X=...
