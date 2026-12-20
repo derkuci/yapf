@@ -292,14 +292,21 @@ class FormatDecisionState(object):
         while tok and tok.is_string:
           tok = tok.next_token
         if tok and tok.value == '%':
+          if first_element:
+            return not self._ContainerFitsOnStartLine(previous)
           opening = logical_line.IsSurroundedByBrackets(current)
           if opening and IsContainerOpening(opening.node):
-            return not self._ContainerFitsOnStartLine(opening)
+            while (tok.next_token is not opening.matching_bracket and
+                   tok.next_token.value != ','):
+              tok = tok.next_token
+              if tok.OpensScope():
+                tok = tok.matching_bracket
+            return not self._FitsThroughClosingBrackets(tok)
 
     if (previous.value == ',' and current.value in '([' and
         IsContainerOpening(current.node) and
         NodeName(previous.node.parent) in {'listmaker', 'testlist_gexp'} and
-        not self._FitsThroughClosingBrackets(current)):
+        not self._FitsThroughClosingBrackets(current.matching_bracket)):
       return True
 
     ###########################################################################
@@ -956,10 +963,9 @@ class FormatDecisionState(object):
 
     return cont_aligned_indent
 
-  def _FitsThroughClosingBrackets(self, opening):
+  def _FitsThroughClosingBrackets(self, end):
     """Include adjacent closing brackets and a trailing comma in the width."""
-    end = opening.matching_bracket
-    level = -1 if opening is self.next_token else -2
+    level = -2 if end.matching_bracket is self.next_token.previous_token else -1
     while end.next_token and end.next_token.ClosesScope():
       if (self.stack[level].split_before_closing_bracket and
           _SeparateClosingBracket(end.next_token)):
@@ -1077,7 +1083,7 @@ class FormatDecisionState(object):
   def _ContainerFitsOnStartLine(self, opening):
     """Check if the container can fit on its starting line."""
     if opening is self.next_token.previous_token:
-      return self._FitsThroughClosingBrackets(opening)
+      return self._FitsThroughClosingBrackets(opening.matching_bracket)
     return (opening.matching_bracket.total_length - opening.total_length +
             self.stack[-1].indent) <= self.column_limit
 

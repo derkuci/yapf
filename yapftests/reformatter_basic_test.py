@@ -3028,6 +3028,33 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
     llines = yapf_test_helper.ParseAndUnwrap(code)
     self.assertCodeEqual(expected, reformatter.Reformat(llines))
 
+  def testPercentFormattingInMixedContainers(self):
+    """Keep a fitting format expression together with its trailing comma."""
+    self.addCleanup(style.SetGlobalStyle, style.CreateYapfStyle())
+    config = style.CreateGoogleStyle()
+    config['COLUMN_LIMIT'] = 40
+    style.SetGlobalStyle(config)
+    code = textwrap.dedent("""\
+        values = [first, "%s:%s" % (host, port), last]
+        values = (first, "%s:%s" % (host, port), last)
+        values = {first, "%s" % value, second, third, fourth, fifth}
+        values = [first, "%s:%s" % (host, ports), last]
+    """)
+    expected = textwrap.dedent("""\
+        values = [first, "%s:%s" % (host, port),
+                  last]
+        values = (first, "%s:%s" % (host, port),
+                  last)
+        values = {
+            first, "%s" % value, second, third,
+            fourth, fifth
+        }
+        values = [first,
+                  "%s:%s" % (host, ports), last]
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(code)
+    self.assertCodeEqual(expected, reformatter.Reformat(llines))
+
   def testGeneratorAndListComprehensionWrapping(self):
     """A generator passed directly to sum shares the call's parentheses."""
     self.addCleanup(style.SetGlobalStyle, style.CreateYapfStyle())
