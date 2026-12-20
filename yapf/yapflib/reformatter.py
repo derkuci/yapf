@@ -21,6 +21,7 @@ can be merged together are. The best formatting is returned as a string.
 
 import collections
 import heapq
+import os
 import re
 
 from yapf_third_party._ylib2to3 import pytree
@@ -465,6 +466,10 @@ def _AnalyzeSolutionSpace(initial_state):
   Returns:
     True if a formatting solution was found. False otherwise.
   """
+  beam_width = int(os.environ.get('YAPF_BEAM_WIDTH', '0'))
+  if beam_width > 0:
+    return _AnalyzeSolutionSpaceWithBeam(initial_state, beam_width)
+
   count = 0
   seen = set()
   p_queue = []
@@ -505,6 +510,79 @@ def _AnalyzeSolutionSpace(initial_state):
 
   _ReconstructPath(initial_state, heapq.heappop(p_queue).state_node)
   return True
+
+
+def _AnalyzeSolutionSpaceWithBeam(initial_state, beam_width):
+  """Search the solution space while keeping a bounded set of states."""
+  count = 0
+  frontier = [
+      _QueueItem(_OrderedPenalty(0, 0, count),
+                 _StateNode(initial_state, False, None))
+  ]
+  count += 1
+  best_complete = None
+
+  while frontier:
+    candidates = []
+    for priority, node in frontier:
+      if not node.state.next_token:
+        if (best_complete is None or
+            priority < best_complete.ordered_penalty):
+          best_complete = _QueueItem(priority, node)
+        continue
+      if count > 10000:
+        node.state.ignore_stack_for_comparison = True
+
+      must_split = node.state.MustSplit()
+      for newline in (False, True):
+        if newline and not node.state.CanSplit(must_split):
+          continue
+        if not newline and must_split:
+          continue
+
+        max_split_depth = priority.max_split_depth
+        if newline and not must_split:
+          max_split_depth = max(max_split_depth, node.state.paren_level)
+
+        next_node = _StateNode(node.state, newline, node)
+        penalty = priority.penalty + next_node.state.AddTokenToState(
+            newline=newline, dry_run=True, must_split=must_split)
+        candidates.append(
+            _QueueItem(_OrderedPenalty(penalty, max_split_depth, count),
+                       next_node))
+        count += 1
+
+    if not candidates:
+      if best_complete is None:
+        return False
+      _ReconstructPath(initial_state, best_complete.state_node)
+      return True
+
+    candidates.sort(key=lambda item: item.ordered_penalty)
+    next_frontier = []
+    seen = set()
+    for item in candidates:
+      state = item.state_node.state
+      if not state.next_token:
+        if (best_complete is None or
+            item.ordered_penalty < best_complete.ordered_penalty):
+          best_complete = item
+        continue
+      if state in seen:
+        continue
+      seen.add(state)
+      next_frontier.append(item)
+      if len(next_frontier) == beam_width:
+        break
+
+    if not next_frontier:
+      if best_complete is None:
+        return False
+      _ReconstructPath(initial_state, best_complete.state_node)
+      return True
+    frontier = next_frontier
+
+  return False
 
 
 def _AddNextStateToQueue(priority, previous_node, newline, count, p_queue,
