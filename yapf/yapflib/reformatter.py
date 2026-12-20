@@ -493,8 +493,11 @@ def _AnalyzeSolutionSpace(initial_state):
 
     # FIXME(morbo): Add a 'decision' element?
 
-    count = _AddNextStateToQueue(priority, node, False, count, p_queue)
-    count = _AddNextStateToQueue(priority, node, True, count, p_queue)
+    must_split = node.state.MustSplit()
+    count = _AddNextStateToQueue(priority, node, False, count, p_queue,
+                                 must_split)
+    count = _AddNextStateToQueue(priority, node, True, count, p_queue,
+                                 must_split)
 
   if not p_queue:
     # We weren't able to find a solution. Do nothing.
@@ -504,7 +507,8 @@ def _AnalyzeSolutionSpace(initial_state):
   return True
 
 
-def _AddNextStateToQueue(priority, previous_node, newline, count, p_queue):
+def _AddNextStateToQueue(priority, previous_node, newline, count, p_queue,
+                         must_split):
   """Add the following state to the analysis queue.
 
   Arguments:
@@ -517,7 +521,6 @@ def _AddNextStateToQueue(priority, previous_node, newline, count, p_queue):
   Returns:
     The updated insertion index.
   """
-  must_split = previous_node.state.MustSplit()
   if newline and not previous_node.state.CanSplit(must_split):
     # Don't add a newline if the token cannot be split.
     return count
