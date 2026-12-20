@@ -124,8 +124,9 @@ _STYLE_HELP = dict(
       definitions.
     """),
     COALESCE_BRACKETS=textwrap.dedent("""\
-      Do not split consecutive brackets. Only relevant when
-      dedent_closing_brackets is set. For example:
+      Prefer to keep consecutive opening brackets together when
+      SPLIT_BEFORE_FIRST_ARGUMENT, DEDENT_CLOSING_BRACKETS or
+      INDENT_CLOSING_BRACKETS would otherwise split them. For example,
 
          call_func_that_takes_a_dict(
              {
@@ -159,9 +160,11 @@ _STYLE_HELP = dict(
       Indent width used for line continuations.
     """),
     DEDENT_CLOSING_BRACKETS=textwrap.dedent("""\
-      Put closing brackets on a separate line, dedented, if the bracketed
-      expression can't fit in a single line. Applies to all kinds of brackets,
-      including function definitions and calls. For example:
+      When a bracketed expression does not fit on one line, break after the
+      opening bracket and put the closing bracket on a separate, dedented line.
+      This applies to calls, function definitions, containers and grouped
+      expressions independently of SPLIT_BEFORE_FIRST_ARGUMENT. Subscripts
+      keep their own wrapping rules.
 
         config = {
             'key1': 'value1',
@@ -212,9 +215,11 @@ _STYLE_HELP = dict(
       away from the i18n comment.
     """),
     INDENT_CLOSING_BRACKETS=textwrap.dedent("""\
-      Put closing brackets on a separate line, indented, if the bracketed
-      expression can't fit in a single line. Applies to all kinds of brackets,
-      including function definitions and calls. For example:
+      When a bracketed expression does not fit on one line, break after the
+      opening bracket and put the closing bracket on a separate line at the
+      continuation indent. This applies to calls, function definitions,
+      containers and grouped expressions independently of
+      SPLIT_BEFORE_FIRST_ARGUMENT. Subscripts keep their own wrapping rules.
 
         config = {
             'key1': 'value1',
@@ -372,8 +377,10 @@ _STYLE_HELP = dict(
       after.
     """),
     SPLIT_BEFORE_CLOSING_BRACKET=textwrap.dedent("""\
-      Split before the closing bracket if a list or dict literal doesn't fit on
-      a single line.
+      When a line break follows the opening bracket of a list, tuple, set,
+      dictionary, comprehension or parenthesized generator expression, put
+      the closing bracket on a separate line too. A break between elements
+      alone does not trigger this option.
     """),
     SPLIT_BEFORE_DICT_SET_GENERATOR=textwrap.dedent("""\
       Split before a dictionary or set generator (comp_for). For example, note
@@ -399,8 +406,10 @@ _STYLE_HELP = dict(
       fit on a single line.
     """),
     SPLIT_BEFORE_FIRST_ARGUMENT=textwrap.dedent("""\
-      If an argument / parameter list is going to be split, then split before
-      the first argument.
+      When a function call or definition does not fit on one line, break before
+      its first argument or parameter. Lists and parenthesized tuples follow the
+      same wrapping rules regardless of this setting. A trailing comma or a
+      closing bracket style can still force a break before the first element.
     """),
     SPLIT_BEFORE_LOGICAL_OPERATOR=textwrap.dedent("""\
       Set to True to prefer splitting before 'and' or 'or' rather than
@@ -410,20 +419,27 @@ _STYLE_HELP = dict(
       Split named assignments onto individual lines.
     """),
     SPLIT_COMPLEX_COMPREHENSION=textwrap.dedent("""\
-      Set to True to split list comprehensions and generators that have
-      non-trivial expressions and multiple clauses before each of these
-      clauses. For example:
+      When a list comprehension or generator expression with a non-trivial
+      result expression needs to wrap, prefer a separate line for each 'for'
+      and 'if' clause. In sum(x for x in items), the parentheses belong to
+      the call, so SPLIT_BEFORE_FIRST_ARGUMENT controls where the argument
+      starts.
 
-        result = [
-            a_long_var + 100 for a_long_var in xrange(1000)
-            if a_long_var % 10]
+      With COLUMN_LIMIT = 40 and SPLIT_COMPLEX_COMPREHENSION = False,
+      the first 'for' clause fits on the line with the result expression.
 
-      would reformat to something like:
+        values = [
+            item + offset for item in values
+            if item > threshold
+        ]
 
-        result = [
-            a_long_var + 100
-            for a_long_var in xrange(1000)
-            if a_long_var % 10]
+      With SPLIT_COMPLEX_COMPREHENSION = True, split before 'for'.
+
+        values = [
+            item + offset
+            for item in values
+            if item > threshold
+        ]
     """),
     SPLIT_PENALTY_AFTER_OPENING_BRACKET=textwrap.dedent("""\
       The penalty for splitting right after the opening bracket.

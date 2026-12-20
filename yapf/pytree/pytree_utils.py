@@ -79,6 +79,20 @@ def LastLeafNode(node):
   return LastLeafNode(node.children[-1])
 
 
+def IsContainerOpening(node: pytree.Base) -> bool:
+  """Return whether this bracket opens a display or generator expression."""
+  if node.type not in (token.LPAR, token.LSQB, token.LBRACE):
+    return False
+  if node.parent.type != pygram.python_symbols.atom:
+    return False
+  if node.type == token.LPAR:
+    content = node.next_sibling
+    while content.type == token.COMMENT:
+      content = content.next_sibling
+    return content.type in (pygram.python_symbols.testlist_gexp, token.RPAR)
+  return True
+
+
 # lib2to3 thoughtfully provides pygram.python_grammar_no_print_statement for
 # parsing Python 3 code that wouldn't parse otherwise (when 'print' is used in a
 # context where a keyword is disallowed).

@@ -31,7 +31,6 @@ DOTTED_NAME = 4000
 VERY_STRONGLY_CONNECTED = 3500
 STRONGLY_CONNECTED = 3000
 CONNECTED = 500
-TOGETHER = 100
 
 OR_TEST = 1000
 AND_TEST = 1100
@@ -479,8 +478,11 @@ class _SplitPenaltyAssigner(pytree_visitor.PyTreeVisitor):
     #           '[' [listmaker] ']' |
     #           '{' [dictsetmaker] '}')
     self.DefaultNodeVisit(node)
-    if (node.children[0].value == '(' and
-        not hasattr(node.children[0], 'is_pseudo')):
+    if pytree_utils.IsContainerOpening(node.children[0]):
+      if len(node.children) == 2:
+        _SetUnbreakable(node.children[-1])
+    elif (node.children[0].value == '(' and
+          not hasattr(node.children[0], 'is_pseudo')):
       if node.children[-1].value == ')':
         if pytree_utils.NodeName(node.parent) == 'if_stmt':
           _SetSplitPenalty(node.children[-1], STRONGLY_CONNECTED)
@@ -488,9 +490,6 @@ class _SplitPenaltyAssigner(pytree_visitor.PyTreeVisitor):
           if len(node.children) > 2:
             _SetSplitPenalty(pytree_utils.FirstLeafNode(node.children[1]), EXPR)
           _SetSplitPenalty(node.children[-1], ATOM)
-    elif node.children[0].value in '[{' and len(node.children) == 2:
-      # Keep empty containers together if we can.
-      _SetUnbreakable(node.children[-1])
 
   def Visit_testlist_gexp(self, node):  # pylint: disable=invalid-name
     self.DefaultNodeVisit(node)
@@ -501,8 +500,11 @@ class _SplitPenaltyAssigner(pytree_visitor.PyTreeVisitor):
         prev_was_comma = True
       else:
         if prev_was_comma:
-          _SetSplitPenalty(pytree_utils.FirstLeafNode(child), TOGETHER)
+          # Clear penalties inherited from enclosing expressions.
+          _SetSplitPenalty(pytree_utils.FirstLeafNode(child), 0)
         prev_was_comma = False
+
+  Visit_listmaker = Visit_testlist_gexp
 
 
 def _SetUnbreakable(node):

@@ -183,9 +183,9 @@ class ParameterListState(object):
     return not self == other
 
   def __hash__(self, *args, **kwargs):
-    return hash(
-        (self.opening_bracket, self.has_split_before_first_param,
-         self.opening_column, (hash(param) for param in self.parameters)))
+    return hash((self.opening_bracket, self.has_split_before_first_param,
+                 self.opening_column,
+                 (hash(param) for param in self.parameters)))
 
 
 class Parameter(object):

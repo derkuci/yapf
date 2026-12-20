@@ -2868,9 +2868,8 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
     expected_code = textwrap.dedent("""\
         paths = [
             (solid, stroke_width, [Point(10, 20), Point(30, 40), start, end]),
-            (
-                dashed, stroke_width,
-                [Point(10, 20), Point(30, 40), Point(50, 60), start, end]),
+            (dashed, stroke_width,
+             [Point(10, 20), Point(30, 40), Point(50, 60), start, end]),
         ]
     """)
     try:
@@ -2933,6 +2932,207 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
                            reformatter.Reformat(llines))
     finally:
       style.SetGlobalStyle(style.CreateYapfStyle())
+
+  def testSplitFirstArgumentInCallButNotInSequences(self):
+    """Only the call changes when SPLIT_BEFORE_FIRST_ARGUMENT is toggled."""
+    self.addCleanup(style.SetGlobalStyle, style.CreateYapfStyle())
+    config = style.CreateGoogleStyle()
+    config['COLUMN_LIMIT'] = 40
+    code = textwrap.dedent("""\
+        values = (
+            collect(first, second, third, fourth, fifth),
+            (first, second, third, fourth, fifth),
+            [first, second, third, fourth, fifth],
+        )
+    """)
+    expected = textwrap.dedent("""\
+        values = (
+            {},
+            (first, second, third, fourth,
+             fifth),
+            [first, second, third, fourth,
+             fifth],
+        )
+    """)
+    for split_first, call in [
+        (False, 'collect(first, second, third,\n            fourth, fifth)'),
+        (True,
+         'collect(\n        first, second, third, fourth,\n        fifth)')
+    ]:
+      config['SPLIT_BEFORE_FIRST_ARGUMENT'] = split_first
+      style.SetGlobalStyle(config)
+      llines = yapf_test_helper.ParseAndUnwrap(code)
+      self.assertCodeEqual(expected.format(call), reformatter.Reformat(llines))
+
+  def testClosingBracketAfterSequenceComment(self):
+    """A comment after the opening bracket preserves the sequence type."""
+    self.addCleanup(style.SetGlobalStyle, style.CreateYapfStyle())
+    config = style.CreateGoogleStyle()
+    config['SPLIT_BEFORE_FIRST_ARGUMENT'] = True
+    code = textwrap.dedent("""\
+        values = (  # coordinates
+            first, second)
+        values = [  # coordinates
+            first, second]
+        single = (first,)
+    """)
+    for split in (False, True):
+      config['SPLIT_BEFORE_CLOSING_BRACKET'] = split
+      style.SetGlobalStyle(config)
+      expected = code.replace('second', 'second\n') if split else code
+      llines = yapf_test_helper.ParseAndUnwrap(code)
+      self.assertCodeEqual(expected, reformatter.Reformat(llines))
+
+  def testCallsInListsAndTuples(self):
+    """Wrap calls in a list and a tuple at the same positions."""
+    self.addCleanup(style.SetGlobalStyle, style.CreateYapfStyle())
+    config = style.CreateGoogleStyle()
+    config['COLUMN_LIMIT'] = 40
+    code = textwrap.dedent("""\
+        values = [Point(10, 20), Point(30, 40), Point(50, 60)]
+        values = (Point(10, 20), Point(30, 40), Point(50, 60))
+    """)
+    expected = textwrap.dedent("""\
+        values = [Point(10, 20), Point(30, 40),
+                  Point(50, 60)]
+        values = (Point(10, 20), Point(30, 40),
+                  Point(50, 60))
+    """)
+    for split_first in (False, True):
+      config['SPLIT_BEFORE_FIRST_ARGUMENT'] = split_first
+      style.SetGlobalStyle(config)
+      llines = yapf_test_helper.ParseAndUnwrap(code)
+      self.assertCodeEqual(expected, reformatter.Reformat(llines))
+
+  def testShortCallsInMixedContainers(self):
+    """Keep a fitting call next to its neighbors in a wrapped container."""
+    self.addCleanup(style.SetGlobalStyle, style.CreateYapfStyle())
+    config = style.CreateGoogleStyle()
+    config['COLUMN_LIMIT'] = 40
+    style.SetGlobalStyle(config)
+    code = textwrap.dedent("""\
+        values = [first, lookup(item), second, third, fourth, fifth, sixth]
+        values = (first, lookup(item), second, third, fourth, fifth, sixth)
+        values = {first, lookup(item), second, third, fourth, fifth, sixth}
+    """)
+    expected = textwrap.dedent("""\
+        values = [first, lookup(item), second,
+                  third, fourth, fifth, sixth]
+        values = (first, lookup(item), second,
+                  third, fourth, fifth, sixth)
+        values = {
+            first, lookup(item), second, third,
+            fourth, fifth, sixth
+        }
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(code)
+    self.assertCodeEqual(expected, reformatter.Reformat(llines))
+
+  def testPercentFormattingInMixedContainers(self):
+    """Keep a fitting format expression together with its trailing comma."""
+    self.addCleanup(style.SetGlobalStyle, style.CreateYapfStyle())
+    config = style.CreateGoogleStyle()
+    config['COLUMN_LIMIT'] = 40
+    style.SetGlobalStyle(config)
+    code = textwrap.dedent("""\
+        values = [first, "%s:%s" % (host, port), last]
+        values = (first, "%s:%s" % (host, port), last)
+        values = {first, "%s" % value, second, third, fourth, fifth}
+        values = [first, "%s:%s" % (host, ports), last]
+    """)
+    expected = textwrap.dedent("""\
+        values = [first, "%s:%s" % (host, port),
+                  last]
+        values = (first, "%s:%s" % (host, port),
+                  last)
+        values = {
+            first, "%s" % value, second, third,
+            fourth, fifth
+        }
+        values = [first,
+                  "%s:%s" % (host, ports), last]
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(code)
+    self.assertCodeEqual(expected, reformatter.Reformat(llines))
+
+  def testGeneratorAndListComprehensionWrapping(self):
+    """A generator passed directly to sum shares the call's parentheses."""
+    self.addCleanup(style.SetGlobalStyle, style.CreateYapfStyle())
+    style.SetGlobalStyle(
+        style.CreateStyleFromConfig(
+            '{based_on_style: google, column_limit: 40, '
+            'split_before_first_argument: True}'))
+    code = textwrap.dedent("""\
+        values = [item + offset for item in values if item > threshold]
+        values = (item + offset for item in values if item > threshold)
+        values = sum(item + offset for item in values if item > threshold)
+    """)
+    expected = textwrap.dedent("""\
+        values = [
+            item + offset
+            for item in values
+            if item > threshold
+        ]
+        values = (
+            item + offset
+            for item in values
+            if item > threshold
+        )
+        values = sum(
+            item + offset
+            for item in values
+            if item > threshold)
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(code)
+    self.assertCodeEqual(expected, reformatter.Reformat(llines))
+
+  def testFirstArgumentAfterSubscriptAndCoalescedBrackets(self):
+    """Recognize calls after subscripts and keep adjacent openings together."""
+    self.addCleanup(style.SetGlobalStyle, style.CreateYapfStyle())
+    style.SetGlobalStyle(
+        style.CreateStyleFromConfig(
+            '{based_on_style: google, column_limit: 40, '
+            'split_before_first_argument: True, coalesce_brackets: True}'))
+    code = textwrap.dedent("""\
+        lookup[name](first, second, third, fourth, fifth)
+        values = collect([first, second, third, fourth, fifth])
+        values = collect((first, second, third, fourth, fifth))
+        if accepts(first, second, third, fourth, fifth):
+            pass
+    """)
+    expected = textwrap.dedent("""\
+        lookup[name](
+            first, second, third, fourth, fifth)
+        values = collect([first, second, third,
+                          fourth, fifth])
+        values = collect((first, second, third,
+                          fourth, fifth))
+        if accepts(
+                first, second, third, fourth,
+                fifth):
+            pass
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(code)
+    self.assertCodeEqual(expected, reformatter.Reformat(llines))
+
+  def testClosingBracketStylesInCompoundStatements(self):
+    """Closing bracket styles apply independently of first argument splits."""
+    self.addCleanup(style.SetGlobalStyle, style.CreateYapfStyle())
+    code = 'if item in (first, second, third, fourth, fifth):\n    pass\n'
+    for option, indent in [('DEDENT_CLOSING_BRACKETS', ''),
+                           ('INDENT_CLOSING_BRACKETS', '    ')]:
+      config = style.CreateGoogleStyle()
+      config['COLUMN_LIMIT'] = 40
+      config[option] = True
+      expected = ('if item in (\n'
+                  '    first, second, third, fourth, fifth\n'
+                  f'{indent}):\n'
+                  '    pass\n')
+      for split_first in (False, True):
+        config['SPLIT_BEFORE_FIRST_ARGUMENT'] = split_first
+        style.SetGlobalStyle(config)
+        llines = yapf_test_helper.ParseAndUnwrap(code)
+        self.assertCodeEqual(expected, reformatter.Reformat(llines))
 
   def testSplittingBeforeFirstArgumentOnFunctionDefinition(self):
     """Tests split_before_first_argument on a function definition."""

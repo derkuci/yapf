@@ -438,11 +438,8 @@ class _StateNode(object):
         self.state, self.newline)
 
 
-# A tuple of (penalty, count) that is used to prioritize the BFS. In case of
-# equal penalties, we prefer states that were inserted first. During state
-# generation, we make sure that we insert states first that break the line as
-# late as possible.
-_OrderedPenalty = collections.namedtuple('OrderedPenalty', ['penalty', 'count'])
+_OrderedPenalty = collections.namedtuple(
+    'OrderedPenalty', ['penalty', 'max_split_depth', 'count'])
 
 # An item in the prioritized BFS search queue. The 'StateNode's 'state' has
 # the given '_OrderedPenalty'.
@@ -456,7 +453,10 @@ def _AnalyzeSolutionSpace(initial_state):
   This implements a variant of Dijkstra's algorithm on the graph that spans
   the solution space (LineStates are the nodes). The algorithm tries to find
   the shortest path (the one with the lowest penalty) from 'initial_state' to
-  the state where all tokens are placed.
+  the state where all tokens are placed. For equal penalties, prefer the path
+  whose deepest optional break is closest to the outermost level. Insertion
+  order breaks remaining ties. We enqueue the state without a line break
+  first, which favors breaking as late as possible.
 
   Arguments:
     initial_state: (format_decision_state.FormatDecisionState) The initial state
@@ -471,13 +471,11 @@ def _AnalyzeSolutionSpace(initial_state):
 
   # Insert start element.
   node = _StateNode(initial_state, False, None)
-  heapq.heappush(p_queue, _QueueItem(_OrderedPenalty(0, count), node))
+  heapq.heappush(p_queue, _QueueItem(_OrderedPenalty(0, 0, count), node))
 
   count += 1
   while p_queue:
-    item = p_queue[0]
-    penalty = item.ordered_penalty.penalty
-    node = item.state_node
+    priority, node = p_queue[0]
     if not node.state.next_token:
       break
     heapq.heappop(p_queue)
@@ -495,8 +493,8 @@ def _AnalyzeSolutionSpace(initial_state):
 
     # FIXME(morbo): Add a 'decision' element?
 
-    count = _AddNextStateToQueue(penalty, node, False, count, p_queue)
-    count = _AddNextStateToQueue(penalty, node, True, count, p_queue)
+    count = _AddNextStateToQueue(priority, node, False, count, p_queue)
+    count = _AddNextStateToQueue(priority, node, True, count, p_queue)
 
   if not p_queue:
     # We weren't able to find a solution. Do nothing.
@@ -506,22 +504,18 @@ def _AnalyzeSolutionSpace(initial_state):
   return True
 
 
-def _AddNextStateToQueue(penalty, previous_node, newline, count, p_queue):
+def _AddNextStateToQueue(priority, previous_node, newline, count, p_queue):
   """Add the following state to the analysis queue.
 
-  Assume the current state is 'previous_node' and has been reached with a
-  penalty of 'penalty'. Insert a line break if 'newline' is True.
-
   Arguments:
-    penalty: (int) The penalty associated with the path up to this point.
-    previous_node: (_StateNode) The last _StateNode inserted into the priority
-      queue.
+    priority: (_OrderedPenalty) The priority of the path to previous_node.
+    previous_node: (_StateNode) The state being expanded.
     newline: (bool) Add a newline if True.
-    count: (int) The number of elements in the queue.
+    count: (int) The next insertion index.
     p_queue: (heapq) The priority queue representing the solution space.
 
   Returns:
-    The updated number of elements in the queue.
+    The updated insertion index.
   """
   must_split = previous_node.state.MustSplit()
   if newline and not previous_node.state.CanSplit(must_split):
@@ -531,10 +525,15 @@ def _AddNextStateToQueue(penalty, previous_node, newline, count, p_queue):
     # Don't add a token we must split but where we aren't splitting.
     return count
 
+  max_split_depth = priority.max_split_depth
+  if newline and not must_split:
+    max_split_depth = max(max_split_depth, previous_node.state.paren_level)
+
   node = _StateNode(previous_node.state, newline, previous_node)
-  penalty += node.state.AddTokenToState(
+  penalty = priority.penalty + node.state.AddTokenToState(
       newline=newline, dry_run=True, must_split=must_split)
-  heapq.heappush(p_queue, _QueueItem(_OrderedPenalty(penalty, count), node))
+  priority = _OrderedPenalty(penalty, max_split_depth, count)
+  heapq.heappush(p_queue, _QueueItem(priority, node))
   return count + 1
 
 

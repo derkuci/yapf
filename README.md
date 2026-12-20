@@ -450,8 +450,9 @@ optional arguments:
 
 #### `COALESCE_BRACKETS`
 
->    Do not split consecutive brackets. Only relevant when
->    `DEDENT_CLOSING_BRACKETS` or `INDENT_CLOSING_BRACKETS` is set. For example:
+>    Prefer to keep consecutive opening brackets together when
+>    `SPLIT_BEFORE_FIRST_ARGUMENT`, `DEDENT_CLOSING_BRACKETS` or
+>    `INDENT_CLOSING_BRACKETS` would otherwise split them. For example,
 
 ```python
     call_func_that_takes_a_dict(
@@ -494,9 +495,11 @@ optional arguments:
 
 #### `DEDENT_CLOSING_BRACKETS`
 
->    Put closing brackets on a separate line, dedented, if the bracketed
->    expression can't fit in a single line. Applies to all kinds of brackets,
->    including function definitions and calls. For example:
+>    When a bracketed expression does not fit on one line, break after the
+>    opening bracket and put the closing bracket on a separate, dedented line.
+>    This applies to calls, function definitions, containers and grouped
+>    expressions independently of `SPLIT_BEFORE_FIRST_ARGUMENT`. Subscripts
+>    keep their own wrapping rules.
 
 ```python
     config = {
@@ -580,9 +583,11 @@ optional arguments:
 
 #### `INDENT_CLOSING_BRACKETS`
 
->    Put closing brackets on a separate line, indented, if the bracketed
->    expression can't fit in a single line. Applies to all kinds of brackets,
->    including function definitions and calls. For example:
+>    When a bracketed expression does not fit on one line, break after the
+>    opening bracket and put the closing bracket on a separate line at the
+>    continuation indent. This applies to calls, function definitions,
+>    containers and grouped expressions independently of
+>    `SPLIT_BEFORE_FIRST_ARGUMENT`. Subscripts keep their own wrapping rules.
 
 ```python
     config = {
@@ -801,8 +806,10 @@ optional arguments:
 
 #### `SPLIT_BEFORE_CLOSING_BRACKET`
 
->    Split before the closing bracket if a `list` or `dict` literal doesn't fit
->    on a single line.
+>    When a line break follows the opening bracket of a list, tuple, set,
+>    dictionary, comprehension or parenthesized generator expression, put
+>    the closing bracket on a separate line too. A break between elements
+>    alone does not trigger this option.
 
 #### `SPLIT_BEFORE_DICT_SET_GENERATOR`
 
@@ -838,8 +845,22 @@ optional arguments:
 
 #### `SPLIT_BEFORE_FIRST_ARGUMENT`
 
->    If an argument / parameter list is going to be split, then split before the
->    first argument.
+>    When a function call or definition does not fit on one line, break before
+>    its first argument or parameter. Lists and parenthesized tuples follow the
+>    same wrapping rules regardless of this setting. A trailing comma or a
+>    closing bracket style can still force a break before the first element.
+>
+>    With `COLUMN_LIMIT = 40` and `SPLIT_BEFORE_FIRST_ARGUMENT = True`, the
+>    same five names wrap differently in a call and in a sequence.
+
+```python
+values = collect(
+    first, second, third, fourth, fifth)
+values = (first, second, third, fourth,
+          fifth)
+values = [first, second, third, fourth,
+          fifth]
+```
 
 #### `SPLIT_BEFORE_LOGICAL_OPERATOR`
 
@@ -851,24 +872,34 @@ optional arguments:
 
 #### `SPLIT_COMPLEX_COMPREHENSION`
 
->    For list comprehensions and generator expressions with multiple clauses
->    (e.g multiple `for` calls, `if` filter expressions) and which need to be
->    reflowed, split each clause onto its own line. For example:
+>    When a list comprehension or generator expression with a non-trivial
+>    result expression needs to wrap, prefer a separate line for each `for`
+>    and `if` clause. In `sum(x for x in items)`, the parentheses belong to
+>    the call, so `SPLIT_BEFORE_FIRST_ARGUMENT` controls the break after `sum(`.
+>
+>    With `COLUMN_LIMIT = 40` and `SPLIT_COMPLEX_COMPREHENSION = False`,
+>    the first `for` clause fits on the same line as the result expression.
 
 ```python
-    result = [
-        a_var + b_var for a_var in xrange(1000) for b_var in xrange(1000)
-        if a_var % b_var]
+values = [
+    item + offset for item in values
+    if item > threshold
+]
 ```
 
->    would reformat to something like:
+>    With `SPLIT_COMPLEX_COMPREHENSION = True`, both forms split before `for`.
 
 ```python
-    result = [
-        a_var + b_var
-        for a_var in xrange(1000)
-        for b_var in xrange(1000)
-        if a_var % b_var]
+values = [
+    item + offset
+    for item in values
+    if item > threshold
+]
+values = (
+    item + offset
+    for item in values
+    if item > threshold
+)
 ```
 
 #### `SPLIT_PENALTY_AFTER_OPENING_BRACKET`
