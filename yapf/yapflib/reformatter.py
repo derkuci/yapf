@@ -21,7 +21,6 @@ can be merged together are. The best formatting is returned as a string.
 
 import collections
 import heapq
-import os
 import re
 
 from yapf_third_party._ylib2to3 import pytree
@@ -447,34 +446,32 @@ _OrderedPenalty = collections.namedtuple(
 _QueueItem = collections.namedtuple('QueueItem',
                                     ['ordered_penalty', 'state_node'])
 
-_MIN_BEAM_WIDTH = 4
-_BEAM_WIDTH_ENV = 'YAPF_BEAM_WIDTH'
-_BEAM_STATE_BUDGET_ENV = 'YAPF_BEAM_STATE_BUDGET'
+_MIN_SEARCH_WIDTH = 4
 
 
-def _GetBeamWidth(initial_state):
-  """Return the configured beam width for a logical line.
+def _GetSearchWidth(initial_state):
+  """Return the configured search width for a logical line.
 
-  ``YAPF_BEAM_WIDTH`` sets the maximum width. If
-  ``YAPF_BEAM_STATE_BUDGET`` is set, it limits the width according to the
-  number of tokens in this logical line. The budget approximates the number of
-  states retained over the whole line. A beam always retains at least four
-  states so that the approximation can preserve several competing layouts.
+  A zero maximum candidate count selects the exact search. Positive values
+  select the bounded search and limit the number of candidates retained after
+  each token. A positive state budget lowers that limit according to the
+  number of tokens in this logical line. The effective width is always at
+  least four so that the bounded search can preserve several competing
+  layouts.
 
   Returns:
     The beam width, or zero when the exact search should be used.
   """
-  maximum_width = int(os.environ.get(_BEAM_WIDTH_ENV, '0'))
+  maximum_width = style.Get('SEARCH_MAX_CANDIDATES_PER_TOKEN')
   if maximum_width <= 0:
     return 0
 
-  maximum_width = max(_MIN_BEAM_WIDTH, maximum_width)
-  state_budget = int(os.environ.get(_BEAM_STATE_BUDGET_ENV, '0'))
+  maximum_width = max(_MIN_SEARCH_WIDTH, maximum_width)
+  state_budget = style.Get('SEARCH_STATES_BUDGET')
   if state_budget > 0:
     token_count = len(initial_state.line.tokens)
     budget_width = state_budget // token_count
-    maximum_width = max(_MIN_BEAM_WIDTH,
-                        min(maximum_width, budget_width))
+    maximum_width = max(_MIN_SEARCH_WIDTH, min(maximum_width, budget_width))
   return maximum_width
 
 
@@ -496,9 +493,9 @@ def _AnalyzeSolutionSpace(initial_state):
   Returns:
     True if a formatting solution was found. False otherwise.
   """
-  beam_width = _GetBeamWidth(initial_state)
-  if beam_width > 0:
-    return _AnalyzeSolutionSpaceWithBeam(initial_state, beam_width)
+  search_width = _GetSearchWidth(initial_state)
+  if search_width > 0:
+    return _AnalyzeSolutionSpaceWithBeam(initial_state, search_width)
 
   count = 0
   seen = set()
@@ -551,8 +548,8 @@ def _AnalyzeSolutionSpaceWithBeam(initial_state, beam_width):
   """
   count = 0
   frontier = [
-      _QueueItem(_OrderedPenalty(0, 0, count),
-                 _StateNode(initial_state, False, None))
+      _QueueItem(
+          _OrderedPenalty(0, 0, count), _StateNode(initial_state, False, None))
   ]
   count += 1
   best_complete = None
@@ -563,8 +560,7 @@ def _AnalyzeSolutionSpaceWithBeam(initial_state, beam_width):
     candidates = []
     for priority, node in frontier:
       if not node.state.next_token:
-        if (best_complete is None or
-            priority < best_complete.ordered_penalty):
+        if (best_complete is None or priority < best_complete.ordered_penalty):
           best_complete = _QueueItem(priority, node)
         continue
       if count > 10000:
@@ -585,8 +581,8 @@ def _AnalyzeSolutionSpaceWithBeam(initial_state, beam_width):
         penalty = priority.penalty + next_node.state.AddTokenToState(
             newline=newline, dry_run=True, must_split=must_split)
         candidates.append(
-            _QueueItem(_OrderedPenalty(penalty, max_split_depth, count),
-                       next_node))
+            _QueueItem(
+                _OrderedPenalty(penalty, max_split_depth, count), next_node))
         count += 1
 
     if not candidates:

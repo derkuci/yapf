@@ -202,6 +202,18 @@ class StyleFromFileTest(yapf_test_helper.YAPFTest):
       self.assertTrue(_LooksLikePEP8Style(cfg))
       self.assertEqual(cfg['I18N_FUNCTION_CALL'], ['N_', 'V_', 'T_'])
 
+  def testSearchOptionValues(self):
+    cfg = textwrap.dedent("""\
+        [style]
+        based_on_style = pep8
+        search_max_candidates_per_token = 64
+        search_states_budget = 100000
+    """)
+    with utils.TempFileContents(self.test_tmpdir, cfg) as filepath:
+      cfg = style.CreateStyleFromConfig(filepath)
+      self.assertEqual(cfg['SEARCH_MAX_CANDIDATES_PER_TOKEN'], 64)
+      self.assertEqual(cfg['SEARCH_STATES_BUDGET'], 100000)
+
   def testErrorNoStyleFile(self):
     with self.assertRaisesRegex(style.StyleConfigError,
                                 'is not a valid style or file path'):
@@ -288,6 +300,13 @@ class StyleFromCommandLine(yapf_test_helper.YAPFTest):
         ' blank_line_before_nested_class_or_def: True}')
     self.assertTrue(_LooksLikePEP8Style(cfg))
     self.assertEqual(cfg['INDENT_WIDTH'], 2)
+
+  def testSearchOptionValues(self):
+    cfg = style.CreateStyleFromConfig('{based_on_style: pep8,'
+                                      ' search_max_candidates_per_token: 64,'
+                                      ' search_states_budget: 100000}')
+    self.assertEqual(cfg['SEARCH_MAX_CANDIDATES_PER_TOKEN'], 64)
+    self.assertEqual(cfg['SEARCH_STATES_BUDGET'], 100000)
 
   def testDefaultBasedOnStyleNotStrict(self):
     cfg = style.CreateStyleFromConfig(
