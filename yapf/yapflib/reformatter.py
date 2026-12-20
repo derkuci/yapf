@@ -447,6 +447,36 @@ _OrderedPenalty = collections.namedtuple(
 _QueueItem = collections.namedtuple('QueueItem',
                                     ['ordered_penalty', 'state_node'])
 
+_MIN_BEAM_WIDTH = 4
+_BEAM_WIDTH_ENV = 'YAPF_BEAM_WIDTH'
+_BEAM_STATE_BUDGET_ENV = 'YAPF_BEAM_STATE_BUDGET'
+
+
+def _GetBeamWidth(initial_state):
+  """Return the configured beam width for a logical line.
+
+  ``YAPF_BEAM_WIDTH`` sets the maximum width. If
+  ``YAPF_BEAM_STATE_BUDGET`` is set, it limits the width according to the
+  number of tokens in this logical line. The budget approximates the number of
+  states retained over the whole line. A beam always retains at least four
+  states so that the approximation can preserve several competing layouts.
+
+  Returns:
+    The beam width, or zero when the exact search should be used.
+  """
+  maximum_width = int(os.environ.get(_BEAM_WIDTH_ENV, '0'))
+  if maximum_width <= 0:
+    return 0
+
+  maximum_width = max(_MIN_BEAM_WIDTH, maximum_width)
+  state_budget = int(os.environ.get(_BEAM_STATE_BUDGET_ENV, '0'))
+  if state_budget > 0:
+    token_count = len(initial_state.line.tokens)
+    budget_width = state_budget // token_count
+    maximum_width = max(_MIN_BEAM_WIDTH,
+                        min(maximum_width, budget_width))
+  return maximum_width
+
 
 def _AnalyzeSolutionSpace(initial_state):
   """Analyze the entire solution space starting from initial_state.
@@ -466,12 +496,8 @@ def _AnalyzeSolutionSpace(initial_state):
   Returns:
     True if a formatting solution was found. False otherwise.
   """
-  beam_width = int(os.environ.get('YAPF_BEAM_WIDTH', '0'))
+  beam_width = _GetBeamWidth(initial_state)
   if beam_width > 0:
-    state_budget = int(os.environ.get('YAPF_BEAM_STATE_BUDGET', '0'))
-    if state_budget > 0:
-      beam_width = max(1, min(beam_width,
-                              state_budget // len(initial_state.line.tokens)))
     return _AnalyzeSolutionSpaceWithBeam(initial_state, beam_width)
 
   count = 0
@@ -517,7 +543,12 @@ def _AnalyzeSolutionSpace(initial_state):
 
 
 def _AnalyzeSolutionSpaceWithBeam(initial_state, beam_width):
-  """Search the solution space while keeping a bounded set of states."""
+  """Search the solution space while keeping a bounded set of states.
+
+  This uses the same state transitions and penalties as the exact search. It
+  retains only the best ``beam_width`` states at each token position, so it is
+  deterministic but does not guarantee the globally lowest-penalty layout.
+  """
   count = 0
   frontier = [
       _QueueItem(_OrderedPenalty(0, 0, count),
@@ -527,6 +558,8 @@ def _AnalyzeSolutionSpaceWithBeam(initial_state, beam_width):
   best_complete = None
 
   while frontier:
+    # Every transition advances by one token. The frontier is therefore one
+    # layer of the search graph, and limiting it bounds the active state set.
     candidates = []
     for priority, node in frontier:
       if not node.state.next_token:
@@ -567,6 +600,8 @@ def _AnalyzeSolutionSpaceWithBeam(initial_state, beam_width):
     seen = set()
     for item in candidates:
       state = item.state_node.state
+      # Keep completed paths available while the remaining paths finish. A
+      # completed path can still be beaten by a path with a lower penalty.
       if not state.next_token:
         if (best_complete is None or
             item.ordered_penalty < best_complete.ordered_penalty):
