@@ -1028,9 +1028,8 @@ class BuganizerFixes(yapf_test_helper.YAPFTest):
                 'who': 'allin',
                 # This is an entry that has a dictionary in it. It's ugly
                 'something': {
-                    'page': [
-                        'this-is-a-page@xxxxxxxx.com', 'something-for-eml@xxxxxx.com'
-                    ],
+                    'page': ['this-is-a-page@xxxxxxxx.com',
+                             'something-for-eml@xxxxxx.com'],
                     'bug': ['bugs-go-here5300@xxxxxx.com'],
                     'email': ['sometypeof-email@xxxxxx.com'],
                 },
@@ -1289,8 +1288,8 @@ class BuganizerFixes(yapf_test_helper.YAPFTest):
         class _():
 
           def __repr__(self):
-            return '<session %s on %s>' % (
-                self._id, self._stub._stub.rpc_channel().target())  # pylint:disable=protected-access
+            return '<session %s on %s>' % (self._id,
+                                           self._stub._stub.rpc_channel().target())  # pylint:disable=protected-access
     """)  # noqa
     llines = yapf_test_helper.ParseAndUnwrap(code)
     self.assertCodeEqual(code, reformatter.Reformat(llines))
@@ -1497,7 +1496,8 @@ class BuganizerFixes(yapf_test_helper.YAPFTest):
                     lambda x: some_type_of_function('materialize ' + x.command_def),
                 '#':
                     lambda x: x  # do nothing
-            })
+            }
+        )
     """)  # noqa
     llines = yapf_test_helper.ParseAndUnwrap(unformatted_code)
     self.assertCodeEqual(expected_formatted_code, reformatter.Reformat(llines))
@@ -1855,7 +1855,8 @@ class BuganizerFixes(yapf_test_helper.YAPFTest):
               if True:
                 if xxxxxxxxxxxx.yyyyyyy(aa).zzzzzzz() not in (
                     xxxxxxxxxxxx.yyyyyyyyyyyyyy.zzzzzzzz,
-                    xxxxxxxxxxxx.yyyyyyyyyyyyyy.zzzzzzzz):
+                    xxxxxxxxxxxx.yyyyyyyyyyyyyy.zzzzzzzz
+                ):
                   continue
     """)
     llines = yapf_test_helper.ParseAndUnwrap(code)

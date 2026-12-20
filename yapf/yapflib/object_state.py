@@ -70,7 +70,8 @@ class ComprehensionState(object):
     return ('[opening_bracket::%s, for_token::%s, has_split_at_for::%s,'
             ' has_interior_split::%s, has_trivial_expr::%s]' %
             (self.opening_bracket, self.for_token, self.has_split_at_for,
-             self.has_interior_split, self.HasTrivialExpr()))
+             self.has_interior_split,
+             self.HasTrivialExpr()))
 
   def __eq__(self, other):
     return hash(self) == hash(other)
@@ -183,9 +184,9 @@ class ParameterListState(object):
     return not self == other
 
   def __hash__(self, *args, **kwargs):
-    return hash(
-        (self.opening_bracket, self.has_split_before_first_param,
-         self.opening_column, (hash(param) for param in self.parameters)))
+    return hash((self.opening_bracket, self.has_split_before_first_param,
+                 self.opening_column,
+                 (hash(param) for param in self.parameters)))
 
 
 class Parameter(object):

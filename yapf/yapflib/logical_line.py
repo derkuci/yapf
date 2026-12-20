@@ -655,7 +655,7 @@ def _SplitPenalty(prev_token, cur_token):
       subtypes.KWARGS_STAR_STAR in prev_token.subtypes):
     # Don't split after a varargs * or kwargs **.
     return split_penalty.UNBREAKABLE
-  if prev_token.OpensScope() and cval != '(':
+  if prev_token.OpensScope() and cval not in '([':
     # Slightly prefer
     return style.Get('SPLIT_PENALTY_AFTER_OPENING_BRACKET')
   if cval == ':':
