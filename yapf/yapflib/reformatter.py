@@ -468,6 +468,10 @@ def _AnalyzeSolutionSpace(initial_state):
   """
   beam_width = int(os.environ.get('YAPF_BEAM_WIDTH', '0'))
   if beam_width > 0:
+    state_budget = int(os.environ.get('YAPF_BEAM_STATE_BUDGET', '0'))
+    if state_budget > 0:
+      beam_width = max(1, min(beam_width,
+                              state_budget // len(initial_state.line.tokens)))
     return _AnalyzeSolutionSpaceWithBeam(initial_state, beam_width)
 
   count = 0
