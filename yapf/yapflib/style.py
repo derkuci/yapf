@@ -488,7 +488,8 @@ _STYLE_HELP = dict(
       during bounded layout search. A value of 0 uses the exact search. Values
       below 4 use 4 so that several competing layouts remain available. The
       bounded search is faster for large logical lines, but does not guarantee
-      the globally lowest-penalty layout.
+      the globally lowest-penalty layout and may produce different formatting
+      from exact search.
     """),
     SEARCH_STATES_BUDGET=textwrap.dedent("""\
       The approximate total number of formatting candidates retained for one
