@@ -17,6 +17,7 @@ import sys
 import textwrap
 import unittest
 
+from yapf.yapflib import format_decision_state
 from yapf.yapflib import reformatter
 from yapf.yapflib import style
 
@@ -28,6 +29,31 @@ class BasicReformatterTest(yapf_test_helper.YAPFTest):
   @classmethod
   def setUpClass(cls):
     style.SetGlobalStyle(style.CreateYapfStyle())
+
+  def testSearchWidthDefaultsToExactSearch(self):
+    llines = yapf_test_helper.ParseAndUnwrap('result = [one, two, three]\n')
+    state = format_decision_state.FormatDecisionState(llines[0], 0)
+    state.MoveStateToNextToken()
+    self.assertEqual(reformatter._GetSearchWidth(state), 0)
+
+  def testSearchWidthUsesMinimumAndStateBudget(self):
+    llines = yapf_test_helper.ParseAndUnwrap('result = [one, two, three]\n')
+    state = format_decision_state.FormatDecisionState(llines[0], 0)
+    state.MoveStateToNextToken()
+    token_count = len(state.line.tokens)
+
+    try:
+      style.SetGlobalStyle(
+          style.CreateStyleFromConfig('{search_max_candidates_per_token: 2}'))
+      self.assertEqual(reformatter._GetSearchWidth(state), 4)
+
+      style.SetGlobalStyle(
+          style.CreateStyleFromConfig('{search_max_candidates_per_token: 64, '
+                                      'search_states_budget: %d}' %
+                                      (token_count * 8)))
+      self.assertEqual(reformatter._GetSearchWidth(state), 8)
+    finally:
+      style.SetGlobalStyle(style.CreateYapfStyle())
 
   def testSplittingAllArgs(self):
     style.SetGlobalStyle(

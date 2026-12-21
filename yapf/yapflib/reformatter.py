@@ -446,6 +446,34 @@ _OrderedPenalty = collections.namedtuple(
 _QueueItem = collections.namedtuple('QueueItem',
                                     ['ordered_penalty', 'state_node'])
 
+_MIN_SEARCH_WIDTH = 4
+
+
+def _GetSearchWidth(initial_state):
+  """Return the configured search width for a logical line.
+
+  A zero maximum candidate count selects the exact search. Positive values
+  select the bounded search and limit the number of candidates retained after
+  each token. A positive state budget lowers that limit according to the
+  number of tokens in this logical line. The effective width is always at
+  least four so that the bounded search can preserve several competing
+  layouts.
+
+  Returns:
+    The beam width, or zero when the exact search should be used.
+  """
+  maximum_width = style.Get('SEARCH_MAX_CANDIDATES_PER_TOKEN')
+  if maximum_width <= 0:
+    return 0
+
+  maximum_width = max(_MIN_SEARCH_WIDTH, maximum_width)
+  state_budget = style.Get('SEARCH_STATES_BUDGET')
+  if state_budget > 0:
+    token_count = len(initial_state.line.tokens)
+    budget_width = state_budget // token_count
+    maximum_width = max(_MIN_SEARCH_WIDTH, min(maximum_width, budget_width))
+  return maximum_width
+
 
 def _AnalyzeSolutionSpace(initial_state):
   """Analyze the entire solution space starting from initial_state.
@@ -465,6 +493,10 @@ def _AnalyzeSolutionSpace(initial_state):
   Returns:
     True if a formatting solution was found. False otherwise.
   """
+  search_width = _GetSearchWidth(initial_state)
+  if search_width > 0:
+    return _AnalyzeSolutionSpaceWithBeam(initial_state, search_width)
+
   count = 0
   seen = set()
   p_queue = []
@@ -493,8 +525,11 @@ def _AnalyzeSolutionSpace(initial_state):
 
     # FIXME(morbo): Add a 'decision' element?
 
-    count = _AddNextStateToQueue(priority, node, False, count, p_queue)
-    count = _AddNextStateToQueue(priority, node, True, count, p_queue)
+    must_split = node.state.MustSplit()
+    count = _AddNextStateToQueue(priority, node, False, count, p_queue,
+                                 must_split)
+    count = _AddNextStateToQueue(priority, node, True, count, p_queue,
+                                 must_split)
 
   if not p_queue:
     # We weren't able to find a solution. Do nothing.
@@ -504,7 +539,89 @@ def _AnalyzeSolutionSpace(initial_state):
   return True
 
 
-def _AddNextStateToQueue(priority, previous_node, newline, count, p_queue):
+def _AnalyzeSolutionSpaceWithBeam(initial_state, beam_width):
+  """Search the solution space while keeping a bounded set of states.
+
+  This uses the same state transitions and penalties as the exact search. It
+  retains only the best ``beam_width`` states at each token position, so it is
+  deterministic but does not guarantee the globally lowest-penalty layout.
+  """
+  count = 0
+  frontier = [
+      _QueueItem(
+          _OrderedPenalty(0, 0, count), _StateNode(initial_state, False, None))
+  ]
+  count += 1
+  best_complete = None
+
+  while frontier:
+    # Every transition advances by one token. The frontier is therefore one
+    # layer of the search graph, and limiting it bounds the active state set.
+    candidates = []
+    for priority, node in frontier:
+      if not node.state.next_token:
+        if (best_complete is None or priority < best_complete.ordered_penalty):
+          best_complete = _QueueItem(priority, node)
+        continue
+      if count > 10000:
+        node.state.ignore_stack_for_comparison = True
+
+      must_split = node.state.MustSplit()
+      for newline in (False, True):
+        if newline and not node.state.CanSplit(must_split):
+          continue
+        if not newline and must_split:
+          continue
+
+        max_split_depth = priority.max_split_depth
+        if newline and not must_split:
+          max_split_depth = max(max_split_depth, node.state.paren_level)
+
+        next_node = _StateNode(node.state, newline, node)
+        penalty = priority.penalty + next_node.state.AddTokenToState(
+            newline=newline, dry_run=True, must_split=must_split)
+        candidates.append(
+            _QueueItem(
+                _OrderedPenalty(penalty, max_split_depth, count), next_node))
+        count += 1
+
+    if not candidates:
+      if best_complete is None:
+        return False
+      _ReconstructPath(initial_state, best_complete.state_node)
+      return True
+
+    candidates.sort(key=lambda item: item.ordered_penalty)
+    next_frontier = []
+    seen = set()
+    for item in candidates:
+      state = item.state_node.state
+      # Keep completed paths available while the remaining paths finish. A
+      # completed path can still be beaten by a path with a lower penalty.
+      if not state.next_token:
+        if (best_complete is None or
+            item.ordered_penalty < best_complete.ordered_penalty):
+          best_complete = item
+        continue
+      if state in seen:
+        continue
+      seen.add(state)
+      next_frontier.append(item)
+      if len(next_frontier) == beam_width:
+        break
+
+    if not next_frontier:
+      if best_complete is None:
+        return False
+      _ReconstructPath(initial_state, best_complete.state_node)
+      return True
+    frontier = next_frontier
+
+  return False
+
+
+def _AddNextStateToQueue(priority, previous_node, newline, count, p_queue,
+                         must_split):
   """Add the following state to the analysis queue.
 
   Arguments:
@@ -517,7 +634,6 @@ def _AddNextStateToQueue(priority, previous_node, newline, count, p_queue):
   Returns:
     The updated insertion index.
   """
-  must_split = previous_node.state.MustSplit()
   if newline and not previous_node.state.CanSplit(must_split):
     # Don't add a newline if the token cannot be split.
     return count

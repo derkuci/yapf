@@ -957,6 +957,22 @@ values = (
 
 >    The penalty of splitting the line around the `and` and `or` operators.
 
+#### `SEARCH_MAX_CANDIDATES_PER_TOKEN`
+
+>    The maximum number of formatting candidates retained after each token
+>    during bounded layout search. A value of `0` uses the exact search. Values
+>    below `4` use `4` so that several competing layouts remain available. The
+>    bounded search is faster for large logical lines, but does not guarantee
+>    the globally lowest-penalty layout and may produce different formatting
+>    from exact search.
+
+#### `SEARCH_STATES_BUDGET`
+
+>    The approximate total number of formatting candidates retained for one
+>    logical line during bounded layout search. A positive value limits
+>    `SEARCH_MAX_CANDIDATES_PER_TOKEN` to this budget divided by the number of
+>    tokens in the logical line. A value of `0` imposes no additional limit.
+
 #### `USE_TABS`
 
 >    Use the Tab character for indentation.

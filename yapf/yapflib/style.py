@@ -483,6 +483,20 @@ _STYLE_HELP = dict(
     SPLIT_PENALTY_LOGICAL_OPERATOR=textwrap.dedent("""\
       The penalty of splitting the line around the 'and' and 'or' operators.
     """),
+    SEARCH_MAX_CANDIDATES_PER_TOKEN=textwrap.dedent("""\
+      The maximum number of formatting candidates retained after each token
+      during bounded layout search. A value of 0 uses the exact search. Values
+      below 4 use 4 so that several competing layouts remain available. The
+      bounded search is faster for large logical lines, but does not guarantee
+      the globally lowest-penalty layout and may produce different formatting
+      from exact search.
+    """),
+    SEARCH_STATES_BUDGET=textwrap.dedent("""\
+      The approximate total number of formatting candidates retained for one
+      logical line during bounded layout search. A positive value limits
+      SEARCH_MAX_CANDIDATES_PER_TOKEN to this budget divided by the number of
+      tokens in the logical line. A value of 0 imposes no additional limit.
+    """),
     USE_TABS=textwrap.dedent("""\
       Use the Tab character for indentation.
     """),
@@ -552,6 +566,8 @@ def CreatePEP8Style():
       SPLIT_PENALTY_FOR_ADDED_LINE_SPLIT=30,
       SPLIT_PENALTY_IMPORT_NAMES=0,
       SPLIT_PENALTY_LOGICAL_OPERATOR=300,
+      SEARCH_MAX_CANDIDATES_PER_TOKEN=0,
+      SEARCH_STATES_BUDGET=0,
       USE_TABS=False,
   )
 
@@ -741,6 +757,8 @@ _STYLE_OPTION_VALUE_CONVERTER = dict(
     SPLIT_PENALTY_FOR_ADDED_LINE_SPLIT=int,
     SPLIT_PENALTY_IMPORT_NAMES=int,
     SPLIT_PENALTY_LOGICAL_OPERATOR=int,
+    SEARCH_MAX_CANDIDATES_PER_TOKEN=int,
+    SEARCH_STATES_BUDGET=int,
     USE_TABS=_BoolConverter,
 )
 
