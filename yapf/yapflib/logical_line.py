@@ -60,7 +60,7 @@ class LogicalLine(object):
         self._tokens[index].next_token = tok
 
   def CalculateFormattingInformation(self):
-    """Calculate the split penalty and total length for the tokens."""
+    """Calculate the split penalties and running totals for the tokens."""
     # Say that the first token in the line should have a space before it. This
     # means only that if this logical line is joined with a predecessor line,
     # then there will be a space between them.
@@ -96,6 +96,8 @@ class LogicalLine(object):
       token.must_break_before = _MustBreakBefore(prev_token, token)
       token.can_break_before = (
           token.must_break_before or _CanBreakBefore(prev_token, token))
+      token.total_must_breaks = (
+          prev_token.total_must_breaks + bool(token.must_break_before))
 
       prev_length = token.total_length
       prev_token = token
@@ -655,7 +657,7 @@ def _SplitPenalty(prev_token, cur_token):
       subtypes.KWARGS_STAR_STAR in prev_token.subtypes):
     # Don't split after a varargs * or kwargs **.
     return split_penalty.UNBREAKABLE
-  if prev_token.OpensScope() and cval not in '([':
+  if prev_token.OpensScope() and cval not in '([{':
     # Slightly prefer
     return style.Get('SPLIT_PENALTY_AFTER_OPENING_BRACKET')
   if cval == ':':

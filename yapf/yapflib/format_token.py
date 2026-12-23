@@ -64,6 +64,9 @@ class FormatToken(object):
       bracket.
     parameters: If this and its following tokens make up a parameter list, then
       this is a list of those parameters.
+    element: The innermost bracketed element that includes this token, or None
+      outside of brackets. A bracket belongs to the element around it, and a
+      separating comma to the element before it.
     container_opening: If the object is in a container, this points to its
       opening bracket.
     container_elements: If this is the start of a container, a list of the
@@ -78,6 +81,8 @@ class FormatToken(object):
     total_length: The total length of the logical line up to and including
       whitespace and this token. However, this doesn't include the initial
       indentation amount.
+    total_must_breaks: The number of required breaks in the logical line up to
+      and including the one before this token.
     split_penalty: The penalty for splitting the line before this token.
     can_break_before: True if we're allowed to break before this token.
     must_break_before: True if we're required to break before this token.
@@ -105,10 +110,12 @@ class FormatToken(object):
     self.previous_token = None
     self.matching_bracket = None
     self.parameters = []
+    self.element = None
     self.container_opening = None
     self.container_elements = []
     self.whitespace_prefix = ''
     self.total_length = 0
+    self.total_must_breaks = 0
     self.split_penalty = 0
     self.can_break_before = False
     self.must_break_before = pytree_utils.GetNodeAnnotation(

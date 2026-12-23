@@ -203,6 +203,7 @@ class _SplitPenaltyAssigner(pytree_visitor.PyTreeVisitor):
         # This is a key to a dictionary. We don't want to split the key if at
         # all possible.
         _SetStronglyConnected(child)
+    _SetSequenceElementPenalties(node)
 
   def Visit_trailer(self, node):  # pylint: disable=invalid-name
     # trailer ::= '(' [arglist] ')' | '[' subscriptlist ']' | '.' NAME
@@ -359,6 +360,12 @@ class _SplitPenaltyAssigner(pytree_visitor.PyTreeVisitor):
     # comp_for ::= 'for' exprlist 'in' testlist_safe [comp_iter]
     _SetSplitPenalty(pytree_utils.FirstLeafNode(node), 0)
     _SetStronglyConnected(*node.children[1:])
+    for child in node.children:
+      if getattr(child, 'value', None) == 'in':
+        iterable = child.next_sibling
+        if _ContainsDataContainer(iterable):
+          _SetSplitPenalty(pytree_utils.FirstLeafNode(iterable), CONNECTED)
+        break
     self.DefaultNodeVisit(node)
 
   def Visit_old_comp_for(self, node):  # pylint: disable=invalid-name
@@ -493,18 +500,30 @@ class _SplitPenaltyAssigner(pytree_visitor.PyTreeVisitor):
 
   def Visit_testlist_gexp(self, node):  # pylint: disable=invalid-name
     self.DefaultNodeVisit(node)
-    prev_was_comma = False
-    for child in node.children:
-      if isinstance(child, pytree.Leaf) and child.value == ',':
-        _SetUnbreakable(child)
-        prev_was_comma = True
-      else:
-        if prev_was_comma:
-          # Clear penalties inherited from enclosing expressions.
-          _SetSplitPenalty(pytree_utils.FirstLeafNode(child), 0)
-        prev_was_comma = False
+    _SetSequenceElementPenalties(node)
 
   Visit_listmaker = Visit_testlist_gexp
+
+
+def _SetSequenceElementPenalties(node):
+  """Set the common split penalties after commas in a data container."""
+  prev_was_comma = False
+  for child in node.children:
+    if isinstance(child, pytree.Leaf) and child.value == ',':
+      _SetUnbreakable(child)
+      prev_was_comma = True
+    else:
+      if prev_was_comma:
+        # Clear penalties inherited from enclosing expressions.
+        _SetSplitPenalty(pytree_utils.FirstLeafNode(child), 0)
+      prev_was_comma = False
+
+
+def _ContainsDataContainer(node):
+  """Return whether the node holds a container with separate elements."""
+  return any(
+      pytree_utils.IsContainerOpening(leaf) and
+      pytree_utils.HasContainerElements(leaf) for leaf in node.leaves())
 
 
 def _SetUnbreakable(node):
@@ -572,7 +591,7 @@ def _IncreasePenalty(node, amt):
       return
 
     if isinstance(node, pytree.Leaf):
-      if node.value in {'(', 'for'}:
+      if (node.value == 'for' or node.value == '(' and not _FollowsComma(node)):
         return
       penalty = pytree_utils.GetNodeAnnotation(
           node, pytree_utils.Annotation.SPLIT_PENALTY, default=0)
@@ -582,6 +601,14 @@ def _IncreasePenalty(node, amt):
         RecExpression(child, first_child_leaf)
 
   RecExpression(node, pytree_utils.FirstLeafNode(node))
+
+
+def _FollowsComma(leaf):
+  """Return whether the leaf starts an element or argument after a comma."""
+  node = leaf
+  while node.prev_sibling is None and node.parent is not None:
+    node = node.parent
+  return pytree_utils.NodeName(node.prev_sibling) == 'COMMA'
 
 
 def _RecAnnotate(tree, annotate_name, annotate_value):

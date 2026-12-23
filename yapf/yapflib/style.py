@@ -407,8 +407,10 @@ _STYLE_HELP = dict(
     """),
     SPLIT_BEFORE_FIRST_ARGUMENT=textwrap.dedent("""\
       When a function call or definition does not fit on one line, break before
-      its first argument or parameter. Lists and parenthesized tuples follow the
-      same wrapping rules regardless of this setting. A trailing comma or a
+      its first argument or parameter. This also applies to parentheses that
+      group an expression, except in the header of a compound statement such as
+      'if' or 'while'. Lists, parenthesized tuples, sets and dictionaries follow
+      the same wrapping rules regardless of this setting. A trailing comma or a
       closing bracket style can still force a break before the first element.
     """),
     SPLIT_BEFORE_LOGICAL_OPERATOR=textwrap.dedent("""\
@@ -485,11 +487,11 @@ _STYLE_HELP = dict(
     """),
     SEARCH_MAX_CANDIDATES_PER_TOKEN=textwrap.dedent("""\
       The maximum number of formatting candidates retained after each token
-      during bounded layout search. A value of 0 uses the exact search. Values
-      below 4 use 4 so that several competing layouts remain available. The
-      bounded search is faster for large logical lines, but does not guarantee
-      the globally lowest-penalty layout and may produce different formatting
-      from exact search.
+      during bounded layout search. The bounded search only handles logical
+      lines that are too large for the exact search. It is faster for these
+      lines, but does not guarantee the globally lowest-penalty layout and may
+      produce different formatting. A value of 0 disables the bounded search.
+      Values below 4 use 4 so that several competing layouts remain available.
     """),
     SEARCH_STATES_BUDGET=textwrap.dedent("""\
       The approximate total number of formatting candidates retained for one
