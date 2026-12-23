@@ -93,6 +93,32 @@ def IsContainerOpening(node: pytree.Base) -> bool:
   return True
 
 
+def IsComprehension(content: pytree.Base) -> bool:
+  """Return whether the content of brackets is a comprehension or generator.
+
+  A separating comma rules out a comprehension, so the check stops there instead
+  of visiting every element of a long container.
+  """
+  if NodeName(content) not in ('dictsetmaker', 'listmaker', 'testlist_gexp'):
+    return False
+  for child in content.children:
+    if NodeName(child) in ('comp_for', 'old_comp_for'):
+      return True
+    if NodeName(child) == 'COMMA':
+      return False
+  return False
+
+
+def HasContainerElements(opening: pytree.Base) -> bool:
+  """Return whether the brackets hold a comma-separated element list."""
+  content = opening.next_sibling
+  if not content or IsComprehension(content):
+    return False
+  return (NodeName(content) in ('dictsetmaker', 'listmaker') or
+          NodeName(content) == 'testlist_gexp' and
+          any(NodeName(child) == 'COMMA' for child in content.children))
+
+
 # lib2to3 thoughtfully provides pygram.python_grammar_no_print_statement for
 # parsing Python 3 code that wouldn't parse otherwise (when 'print' is used in a
 # context where a keyword is disallowed).

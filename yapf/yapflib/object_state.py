@@ -96,7 +96,8 @@ class ParameterListState(object):
     has_split_before_first_param: Whether there is a newline before the first
       parameter.
     opening_column: The position of the opening parameter before a newline.
-    parameters: A list of parameter objects (Parameter).
+    parameters: A list of parameter objects (Parameter). They belong to the
+      opening bracket, so states with the same bracket share them.
     split_before_closing_bracket: Split before the closing bracket. Sometimes
       needed if the indentation would collide.
   """
@@ -167,7 +168,6 @@ class ParameterListState(object):
                                self.has_split_before_first_param,
                                self.opening_column)
     clone.split_before_closing_bracket = self.split_before_closing_bracket
-    clone.parameters = [param.Clone() for param in self.parameters]
     return clone
 
   def __repr__(self):
@@ -184,8 +184,29 @@ class ParameterListState(object):
 
   def __hash__(self, *args, **kwargs):
     return hash((self.opening_bracket, self.has_split_before_first_param,
-                 self.opening_column,
-                 (hash(param) for param in self.parameters)))
+                 self.opening_column))
+
+
+class Element(object):
+  """A comma-separated element directly inside a pair of brackets.
+
+  Brackets without a separating comma hold a single element. Pseudo parentheses
+  count as brackets, so that nested elements match the stack of _ParenState.
+
+  Attributes:
+    opening_bracket: The bracket that holds the element.
+    first_token: First token of the element.
+    last_token: Last token of the element, without the separating comma.
+  """
+
+  def __init__(self, opening_bracket, first_token):
+    self.opening_bracket = opening_bracket
+    self.first_token = first_token
+    self.last_token = None
+
+  def __repr__(self):
+    return 'Element(first_token={}, last_token={})'.format(
+        self.first_token, self.last_token)
 
 
 class Parameter(object):
@@ -212,12 +233,10 @@ class Parameter(object):
       tok = tok.matching_bracket if tok.OpensScope() else tok.next_token
     return False
 
-  def Clone(self):
-    return Parameter(self.first_token, self.last_token)
-
   def __repr__(self):
-    return '[first_token::%s, last_token:%s]' % (self.first_token,
-                                                 self.last_token)
+    return '[first_token::%s, last_token:%s]' % (
+        self.first_token, self.last_token
+    )
 
   def __eq__(self, other):
     return hash(self) == hash(other)

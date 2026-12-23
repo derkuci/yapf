@@ -21,6 +21,7 @@ can be merged together are. The best formatting is returned as a string.
 
 import collections
 import heapq
+import operator
 import re
 
 from yapf_third_party._ylib2to3 import pytree
@@ -447,20 +448,21 @@ _QueueItem = collections.namedtuple('QueueItem',
                                     ['ordered_penalty', 'state_node'])
 
 _MIN_SEARCH_WIDTH = 4
+_MAX_EXACT_CANDIDATES = 10000
 
 
 def _GetSearchWidth(initial_state):
   """Return the configured search width for a logical line.
 
-  A zero maximum candidate count selects the exact search. Positive values
-  select the bounded search and limit the number of candidates retained after
-  each token. A positive state budget lowers that limit according to the
-  number of tokens in this logical line. The effective width is always at
-  least four so that the bounded search can preserve several competing
-  layouts.
+  A zero maximum candidate count disables the bounded search. Positive values
+  enable it for lines that are too large for the exact search and limit the
+  number of candidates retained after each token. A positive state budget lowers
+  that limit according to the number of tokens in this logical line. The
+  effective width is always at least four so that the bounded search can
+  preserve several competing layouts.
 
   Returns:
-    The beam width, or zero when the exact search should be used.
+    The beam width, or zero when the bounded search is disabled.
   """
   maximum_width = style.Get('SEARCH_MAX_CANDIDATES_PER_TOKEN')
   if maximum_width <= 0:
@@ -486,6 +488,10 @@ def _AnalyzeSolutionSpace(initial_state):
   order breaks remaining ties. We enqueue the state without a line break
   first, which favors breaking as late as possible.
 
+  Most lines need few states, because the search follows the cheapest layouts
+  first. A line that needs too many starts over with the bounded search if it is
+  enabled, and otherwise continues with a coarser comparison of states.
+
   Arguments:
     initial_state: (format_decision_state.FormatDecisionState) The initial state
       to start the search from.
@@ -494,11 +500,9 @@ def _AnalyzeSolutionSpace(initial_state):
     True if a formatting solution was found. False otherwise.
   """
   search_width = _GetSearchWidth(initial_state)
-  if search_width > 0:
-    return _AnalyzeSolutionSpaceWithBeam(initial_state, search_width)
-
   count = 0
   seen = set()
+  line_splits = {}
   p_queue = []
 
   # Insert start element.
@@ -512,7 +516,9 @@ def _AnalyzeSolutionSpace(initial_state):
       break
     heapq.heappop(p_queue)
 
-    if count > 10000:
+    if count > _MAX_EXACT_CANDIDATES:
+      if search_width:
+        return _AnalyzeSolutionSpaceWithBeam(initial_state, search_width)
       node.state.ignore_stack_for_comparison = True
 
     # Unconditionally add the state and check if it was present to avoid having
@@ -521,6 +527,8 @@ def _AnalyzeSolutionSpace(initial_state):
     seen.add(node.state)
     # If seen didn't change size, the state was already present.
     if before_seen_count == len(seen):
+      continue
+    if _HasBetterState(node.state, line_splits):
       continue
 
     # FIXME(morbo): Add a 'decision' element?
@@ -563,18 +571,18 @@ def _AnalyzeSolutionSpaceWithBeam(initial_state, beam_width):
         if (best_complete is None or priority < best_complete.ordered_penalty):
           best_complete = _QueueItem(priority, node)
         continue
-      if count > 10000:
+      if count > _MAX_EXACT_CANDIDATES:
         node.state.ignore_stack_for_comparison = True
 
       must_split = node.state.MustSplit()
       for newline in (False, True):
         if newline and not node.state.CanSplit(must_split):
           continue
-        if not newline and must_split:
+        if not newline and must_split == format_decision_state.SPLIT_HARD:
           continue
 
         max_split_depth = priority.max_split_depth
-        if newline and not must_split:
+        if newline and must_split != format_decision_state.SPLIT_HARD:
           max_split_depth = max(max_split_depth, node.state.paren_level)
 
         next_node = _StateNode(node.state, newline, node)
@@ -594,6 +602,7 @@ def _AnalyzeSolutionSpaceWithBeam(initial_state, beam_width):
     candidates.sort(key=lambda item: item.ordered_penalty)
     next_frontier = []
     seen = set()
+    line_splits = {}
     for item in candidates:
       state = item.state_node.state
       # Keep completed paths available while the remaining paths finish. A
@@ -606,6 +615,8 @@ def _AnalyzeSolutionSpaceWithBeam(initial_state, beam_width):
       if state in seen:
         continue
       seen.add(state)
+      if _HasBetterState(state, line_splits):
+        continue
       next_frontier.append(item)
       if len(next_frontier) == beam_width:
         break
@@ -617,6 +628,26 @@ def _AnalyzeSolutionSpaceWithBeam(initial_state, beam_width):
       return True
     frontier = next_frontier
 
+  return False
+
+
+def _HasBetterState(state, line_splits):
+  """Return whether an earlier state makes this one unnecessary.
+
+  The number of line splits in the brackets only raises the penalty of further
+  splits. An earlier state has no higher penalty, so with the same layout and no
+  more splits in any of the brackets it is at least as good from here on.
+
+  Arguments:
+    state: (format_decision_state.FormatDecisionState) The state to check.
+    line_splits: (dict) The numbers of line splits of the earlier states for
+      each layout. The state is added unless it is unnecessary.
+  """
+  earlier = line_splits.setdefault(state.Layout(), [])
+  current = [paren_state.num_line_splits for paren_state in state.stack]
+  if any(all(map(operator.le, splits, current)) for splits in earlier):
+    return True
+  earlier.append(current)
   return False
 
 
@@ -637,12 +668,12 @@ def _AddNextStateToQueue(priority, previous_node, newline, count, p_queue,
   if newline and not previous_node.state.CanSplit(must_split):
     # Don't add a newline if the token cannot be split.
     return count
-  if not newline and must_split:
+  if not newline and must_split == format_decision_state.SPLIT_HARD:
     # Don't add a token we must split but where we aren't splitting.
     return count
 
   max_split_depth = priority.max_split_depth
-  if newline and not must_split:
+  if newline and must_split != format_decision_state.SPLIT_HARD:
     max_split_depth = max(max_split_depth, previous_node.state.paren_level)
 
   node = _StateNode(previous_node.state, newline, previous_node)

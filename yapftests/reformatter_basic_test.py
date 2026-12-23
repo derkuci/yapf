@@ -55,6 +55,45 @@ class BasicReformatterTest(yapf_test_helper.YAPFTest):
     finally:
       style.SetGlobalStyle(style.CreateYapfStyle())
 
+  def testBoundedSearchKeepsLayoutOfOrdinaryLines(self):
+    """Give the best layout to a line that the exact search can handle."""
+    self.addCleanup(style.SetGlobalStyle, style.CreateYapfStyle())
+    config = style.CreateGoogleStyle()
+    config['COLUMN_LIMIT'] = 34
+    config['SEARCH_MAX_CANDIDATES_PER_TOKEN'] = 4
+    style.SetGlobalStyle(config)
+    code = textwrap.dedent("""\
+        result = first(alpha, beta).second(gamma, delta).third([epsilon, zeta], key=eta)
+    """)  # noqa
+    expected = textwrap.dedent("""\
+        result = first(
+            alpha, beta).second(
+                gamma, delta).third(
+                    [epsilon, zeta],
+                    key=eta)
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(code)
+    self.assertCodeEqual(expected, reformatter.Reformat(llines))
+
+  def testBoundedSearchFormatsLargeLines(self):
+    """Lay out equal elements alike in a line too large for the exact search."""
+    self.addCleanup(style.SetGlobalStyle, style.CreateYapfStyle())
+    config = style.CreateGoogleStyle()
+    config['COLUMN_LIMIT'] = 30
+    config['SEARCH_MAX_CANDIDATES_PER_TOKEN'] = 16
+    style.SetGlobalStyle(config)
+    element = 'compute(alpha, [beta, gamma]) + lookup(delta, (epsilon, zeta))'
+    expected_element = textwrap.indent(
+        textwrap.dedent("""\
+            compute(alpha,
+                    [beta, gamma]) +
+            lookup(delta,
+                   (epsilon, zeta))"""), '    ')
+    code = 'values = [' + ', '.join([element] * 20) + ']\n'
+    expected = 'values = [\n' + ',\n'.join([expected_element] * 20) + '\n]\n'
+    llines = yapf_test_helper.ParseAndUnwrap(code)
+    self.assertCodeEqual(expected, reformatter.Reformat(llines))
+
   def testSplittingAllArgs(self):
     style.SetGlobalStyle(
         style.CreateStyleFromConfig(
@@ -544,8 +583,9 @@ class foo(object):\n  \n  def foobar(self):\n    \n    pass\n  \n  def barfoo(se
     finally:
       style.SetGlobalStyle(style.CreateYapfStyle())
 
-    unformatted_code, expected_formatted_code = (expected_formatted_code,
-                                                 unformatted_code)
+    unformatted_code, expected_formatted_code = (
+        expected_formatted_code, unformatted_code
+    )
     llines = yapf_test_helper.ParseAndUnwrap(unformatted_code)
     self.assertCodeEqual(expected_formatted_code, reformatter.Reformat(llines))
 
@@ -822,8 +862,6 @@ class foo(object):\n  \n  def foobar(self):\n    \n    pass\n  \n  def barfoo(se
     self.assertCodeEqual(expected_formatted_code, reformatter.Reformat(llines))
 
   def testNoBreakOutsideOfBracket(self):
-    # FIXME(morbo): How this is formatted is not correct. But it's syntactically
-    # correct.
     unformatted_code = textwrap.dedent("""\
         def f():
           assert port >= minimum, \
@@ -831,9 +869,10 @@ class foo(object):\n  \n  def foobar(self):\n    \n    pass\n  \n  def barfoo(se
         """)
     expected_formatted_code = textwrap.dedent("""\
         def f():
-          assert port >= minimum, 'Unexpected port %d when minimum was %d.' % (port,
-                                                                               minimum)
-    """)  # noqa
+          assert port >= minimum, 'Unexpected port %d when minimum was %d.' % (
+              port, minimum
+          )
+    """)
     llines = yapf_test_helper.ParseAndUnwrap(unformatted_code)
     self.assertCodeEqual(expected_formatted_code, reformatter.Reformat(llines))
 
@@ -3030,6 +3069,101 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
       llines = yapf_test_helper.ParseAndUnwrap(code)
       self.assertCodeEqual(expected, reformatter.Reformat(llines))
 
+  def testContainersWrapAlike(self):
+    """Align, indent or move a container by the same rule for every bracket."""
+    self.addCleanup(style.SetGlobalStyle, style.CreateYapfStyle())
+    config = style.CreateGoogleStyle()
+    config['COLUMN_LIMIT'] = 40
+    config['EACH_DICT_ENTRY_ON_SEPARATE_LINE'] = False
+    style.SetGlobalStyle(config)
+    code = textwrap.dedent("""\
+        opts = ['a_first', 'b_second', 'c_third', 'd4']
+        opts = {'a_first', 'b_second', 'c_third', 'd4'}
+        opts = {'a': 'first', 'b': 'second', 'c': 'third'}
+        a_long_name = ['a_first', 'b_second', 'c_third', 'd4']
+        a_long_name = ('a_first', 'b_second', 'c_third', 'd4')
+        a_long_name = {'a_first', 'b_second', 'c_third', 'd4'}
+        a_long_name = {'a': 'first', 'b': 'second', 'c': 'third'}
+        names = frozenset(['a_first', 'b_second', 'c_third'])
+        names = frozenset({'a_first', 'b_second', 'c_third'})
+    """)
+    expected = textwrap.dedent("""\
+        opts = ['a_first', 'b_second',
+                'c_third', 'd4']
+        opts = {'a_first', 'b_second',
+                'c_third', 'd4'}
+        opts = {'a': 'first', 'b': 'second',
+                'c': 'third'}
+        a_long_name = [
+            'a_first', 'b_second', 'c_third',
+            'd4'
+        ]
+        a_long_name = (
+            'a_first', 'b_second', 'c_third',
+            'd4'
+        )
+        a_long_name = {
+            'a_first', 'b_second', 'c_third',
+            'd4'
+        }
+        a_long_name = {
+            'a': 'first', 'b': 'second',
+            'c': 'third'
+        }
+        names = frozenset(
+            ['a_first', 'b_second', 'c_third'])
+        names = frozenset(
+            {'a_first', 'b_second', 'c_third'})
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(code)
+    self.assertCodeEqual(expected, reformatter.Reformat(llines))
+
+  def testKeepElementsWhole(self):
+    """Split between elements instead of splitting one that fits on a line."""
+    self.addCleanup(style.SetGlobalStyle, style.CreateYapfStyle())
+    config = style.CreateGoogleStyle()
+    config['COLUMN_LIMIT'] = 37
+    style.SetGlobalStyle(config)
+    code = textwrap.dedent("""\
+        values = [Point(10, 11), Point(20, 21), Point(30, 31), Point(40, 41), Point(50, 51)]
+        values = [Point(10, y=1), Point(20, y=2), Point(30, y=3), Point(40, y=4), Point(50, y=5)]
+    """)  # noqa
+    expected = textwrap.dedent("""\
+        values = [Point(10, 11),
+                  Point(20, 21),
+                  Point(30, 31),
+                  Point(40, 41),
+                  Point(50, 51)]
+        values = [Point(10, y=1),
+                  Point(20, y=2),
+                  Point(30, y=3),
+                  Point(40, y=4),
+                  Point(50, y=5)]
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(code)
+    self.assertCodeEqual(expected, reformatter.Reformat(llines))
+
+  def testMultilineDictionaryEntriesStartOnNewLines(self):
+    """Treat a key and its value as one element when wrapping."""
+    self.addCleanup(style.SetGlobalStyle, style.CreateYapfStyle())
+    config = style.CreateGoogleStyle()
+    config['COLUMN_LIMIT'] = 40
+    config['EACH_DICT_ENTRY_ON_SEPARATE_LINE'] = False
+    style.SetGlobalStyle(config)
+    code = textwrap.dedent("""\
+        table = {'a': [first_value, second_value, third_value], 'b': [fourth_value, fifth_value, sixth_value], 'c': 1}
+    """)  # noqa
+    expected = textwrap.dedent("""\
+        table = {
+            'a': [first_value, second_value,
+                  third_value],
+            'b': [fourth_value, fifth_value,
+                  sixth_value], 'c': 1
+        }
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(code)
+    self.assertCodeEqual(expected, reformatter.Reformat(llines))
+
   def testShortCallsInMixedContainers(self):
     """Keep a fitting call next to its neighbors in a wrapped container."""
     self.addCleanup(style.SetGlobalStyle, style.CreateYapfStyle())
@@ -3046,10 +3180,258 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
                   third, fourth, fifth, sixth]
         values = (first, lookup(item), second,
                   third, fourth, fifth, sixth)
-        values = {
-            first, lookup(item), second, third,
-            fourth, fifth, sixth
+        values = {first, lookup(item), second,
+                  third, fourth, fifth, sixth}
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(code)
+    self.assertCodeEqual(expected, reformatter.Reformat(llines))
+
+  def testKeepArgumentsWhole(self):
+    """Split between arguments instead of splitting one that fits on a line."""
+    self.addCleanup(style.SetGlobalStyle, style.CreateYapfStyle())
+    config = style.CreateGoogleStyle()
+    config['COLUMN_LIMIT'] = 40
+    config['SPLIT_BEFORE_NAMED_ASSIGNS'] = False
+    style.SetGlobalStyle(config)
+    code = "connect(server, names=['first', 'second'], timeout=10)\n"
+    expected = textwrap.dedent("""\
+        connect(server,
+                names=['first', 'second'],
+                timeout=10)
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(code)
+    self.assertCodeEqual(expected, reformatter.Reformat(llines))
+
+  def testRequiredBreaksInArguments(self):
+    """Do not indent an argument deeply because of breaks it always has."""
+    self.addCleanup(style.SetGlobalStyle, style.CreateYapfStyle())
+    config = style.CreateGoogleStyle()
+    config['COLUMN_LIMIT'] = 40
+    style.SetGlobalStyle(config)
+    code = 'check(lines, [compute(alpha, beta, gamma, delta,),])\n'
+    expected = textwrap.dedent("""\
+        check(lines, [
+            compute(
+                alpha,
+                beta,
+                gamma,
+                delta,
+            ),
+        ])
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(code)
+    self.assertCodeEqual(expected, reformatter.Reformat(llines))
+
+  def testFirstArgumentSplitInGroupingParentheses(self):
+    """Split after a grouping parenthesis but not before a dictionary value."""
+    self.addCleanup(style.SetGlobalStyle, style.CreateYapfStyle())
+    config = style.CreateGoogleStyle()
+    config['COLUMN_LIMIT'] = 50
+    config['SPLIT_BEFORE_FIRST_ARGUMENT'] = True
+    config['INDENT_DICTIONARY_VALUE'] = True
+    config['ALLOW_SPLIT_BEFORE_DICT_VALUE'] = False
+    style.SetGlobalStyle(config)
+    code = textwrap.dedent("""\
+        valid = first_condition and (second_condition or third_condition)
+        table = {'first_key': some_long_name_alpha + some_long_name_beta}
+    """)
+    expected = textwrap.dedent("""\
+        valid = first_condition and (
+            second_condition or third_condition)
+        table = {
+            'first_key': some_long_name_alpha +
+                         some_long_name_beta
         }
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(code)
+    self.assertCodeEqual(expected, reformatter.Reformat(llines))
+
+  def testComprehensionIterableWrapping(self):
+    """Allow a complex iterable to move as a unit and wrap at its commas."""
+    self.addCleanup(style.SetGlobalStyle, style.CreateYapfStyle())
+    config = style.CreateGoogleStyle()
+    config['COLUMN_LIMIT'] = 40
+    style.SetGlobalStyle(config)
+    code = textwrap.dedent("""\
+        names = [name for name in ['first', 'middle', 'last']]
+        tags = {name for name in table[['alpha', 'beta', 'gamma']]}
+    """)
+    expected = textwrap.dedent("""\
+        names = [
+            name for name in
+            ['first', 'middle', 'last']
+        ]
+        tags = {
+            name for name in
+            table[['alpha', 'beta', 'gamma']]
+        }
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(code)
+    self.assertCodeEqual(expected, reformatter.Reformat(llines))
+
+  def testNestedContainersWrapAlike(self):
+    """Move a nested container to its own line for every kind of bracket."""
+    self.addCleanup(style.SetGlobalStyle, style.CreateYapfStyle())
+    config = style.CreateGoogleStyle()
+    config['COLUMN_LIMIT'] = 32
+    style.SetGlobalStyle(config)
+    code = textwrap.dedent("""\
+        table = [name, [alpha, beta, gamma], last, [delta, epsilon, zeta], end]
+        table = [name, (alpha, beta, gamma), last, (delta, epsilon, zeta), end]
+        table = [name, {alpha, beta, gamma}, last, {delta, epsilon, zeta}, end]
+    """)
+    expected = textwrap.dedent("""\
+        table = [name,
+                 [alpha, beta, gamma],
+                 last,
+                 [delta, epsilon, zeta],
+                 end]
+        table = [name,
+                 (alpha, beta, gamma),
+                 last,
+                 (delta, epsilon, zeta),
+                 end]
+        table = [name,
+                 {alpha, beta, gamma},
+                 last,
+                 {delta, epsilon, zeta},
+                 end]
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(code)
+    self.assertCodeEqual(expected, reformatter.Reformat(llines))
+
+  def testContainersAfterOtherCommas(self):
+    """Move only elements, not unparenthesized tuples or loop targets."""
+    self.addCleanup(style.SetGlobalStyle, style.CreateYapfStyle())
+    config = style.CreateGoogleStyle()
+    config['COLUMN_LIMIT'] = 28
+    style.SetGlobalStyle(config)
+    code = textwrap.dedent("""\
+        first, second = result, [alpha, beta]
+        names = [value for key, (value, other, third) in mapping.items()]
+    """)
+    expected = textwrap.dedent("""\
+        first, second = result, [
+            alpha, beta
+        ]
+        names = [
+            value
+            for key, (value, other,
+                      third) in
+            mapping.items()
+        ]
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(code)
+    self.assertCodeEqual(expected, reformatter.Reformat(llines))
+
+  def testOperandElementsWrapAlike(self):
+    """Split after the operator for every kind of element in an operand."""
+    self.addCleanup(style.SetGlobalStyle, style.CreateYapfStyle())
+    config = style.CreateGoogleStyle()
+    config['COLUMN_LIMIT'] = 50
+    style.SetGlobalStyle(config)
+    code = textwrap.dedent("""\
+        result = compute([ab, cd, ef, name] + [other, value])
+        result = compute([(ab, bc), (cd, de), (ef, fg)] + [other, value])
+        result = compute([[ab, bc], [cd, de], [ef, fg]] + [other, value])
+        result = compute([{ab, bc}, {cd, de}, {ef, fg}] + [other, value])
+    """)
+    expected = textwrap.dedent("""\
+        result = compute([ab, cd, ef, name] +
+                         [other, value])
+        result = compute([(ab, bc), (cd, de), (ef, fg)] +
+                         [other, value])
+        result = compute([[ab, bc], [cd, de], [ef, fg]] +
+                         [other, value])
+        result = compute([{ab, bc}, {cd, de}, {ef, fg}] +
+                         [other, value])
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(code)
+    self.assertCodeEqual(expected, reformatter.Reformat(llines))
+
+  def testExplodedContainersShareBracketLines(self):
+    """Join adjacent brackets when every element is on its own line."""
+    self.addCleanup(style.SetGlobalStyle, style.CreateYapfStyle())
+    config = style.CreateGoogleStyle()
+    config['COLUMN_LIMIT'] = 24
+    style.SetGlobalStyle(config)
+    code = textwrap.dedent("""\
+        values = [[first, second, third,], [fourth, fifth, sixth,]]
+        values = [(first, second, third,), (fourth, fifth, sixth,)]
+        values = [{first, second, third,}, {fourth, fifth, sixth,}]
+        values = [{'a': first, 'b': second}, {'a': third, 'b': fourth}]
+    """)
+    expected = textwrap.dedent("""\
+        values = [[
+            first,
+            second,
+            third,
+        ], [
+            fourth,
+            fifth,
+            sixth,
+        ]]
+        values = [(
+            first,
+            second,
+            third,
+        ), (
+            fourth,
+            fifth,
+            sixth,
+        )]
+        values = [{
+            first,
+            second,
+            third,
+        }, {
+            fourth,
+            fifth,
+            sixth,
+        }]
+        values = [{
+            'a': first,
+            'b': second
+        }, {
+            'a': third,
+            'b': fourth
+        }]
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(code)
+    self.assertCodeEqual(expected, reformatter.Reformat(llines))
+
+  def testNestedContainersAvoidDeepAlignment(self):
+    """Keep a nested container intact when it fits on a continuation line."""
+    self.addCleanup(style.SetGlobalStyle, style.CreateYapfStyle())
+    config = style.CreateGoogleStyle()
+    config['COLUMN_LIMIT'] = 40
+    style.SetGlobalStyle(config)
+    code = "header = write([['text', ['bold', 'italic']]])\n"
+    expected = textwrap.dedent("""\
+        header = write(
+            [['text', ['bold', 'italic']]])
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(code)
+    self.assertCodeEqual(expected, reformatter.Reformat(llines))
+
+  def testMultilineCallsInKeywordArguments(self):
+    """Keep sibling multiline calls at the same indentation."""
+    self.addCleanup(style.SetGlobalStyle, style.CreateYapfStyle())
+    config = style.CreateGoogleStyle()
+    config['COLUMN_LIMIT'] = 40
+    config['SPLIT_BEFORE_FIRST_ARGUMENT'] = True
+    config['SPLIT_BEFORE_NAMED_ASSIGNS'] = False
+    style.SetGlobalStyle(config)
+    code = ('page = render(top=Row(title, subtitle, author, date, time), '
+            'bottom=Row(one, two, three, four, five, six))\n')
+    expected = textwrap.dedent("""\
+        page = render(
+            top=Row(
+                title, subtitle, author, date,
+                time),
+            bottom=Row(
+                one, two, three, four, five,
+                six))
     """)
     llines = yapf_test_helper.ParseAndUnwrap(code)
     self.assertCodeEqual(expected, reformatter.Reformat(llines))
@@ -3071,10 +3453,8 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
                   last]
         values = (first, "%s:%s" % (host, port),
                   last)
-        values = {
-            first, "%s" % value, second, third,
-            fourth, fifth
-        }
+        values = {first, "%s" % value, second,
+                  third, fourth, fifth}
         values = [first,
                   "%s:%s" % (host, ports), last]
     """)
@@ -3145,8 +3525,9 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
     """Closing bracket styles apply independently of first argument splits."""
     self.addCleanup(style.SetGlobalStyle, style.CreateYapfStyle())
     code = 'if item in (first, second, third, fourth, fifth):\n    pass\n'
-    for option, indent in [('DEDENT_CLOSING_BRACKETS', ''),
-                           ('INDENT_CLOSING_BRACKETS', '    ')]:
+    for option, indent in [
+        ('DEDENT_CLOSING_BRACKETS', ''), ('INDENT_CLOSING_BRACKETS', '    ')
+    ]:
       config = style.CreateGoogleStyle()
       config['COLUMN_LIMIT'] = 40
       config[option] = True

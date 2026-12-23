@@ -177,8 +177,8 @@ class SplitPenaltyTest(yapf_test_helper.YAPFTest):
         ("'x'", None),
         (':', STRONGLY_CONNECTED),
         ('42', None),
-        (',', None),
-        ('y', None),
+        (',', UNBREAKABLE),
+        ('y', 0),
         ('(', UNBREAKABLE),
         ('lambda', STRONGLY_CONNECTED),
         ('a', VERY_STRONGLY_CONNECTED),
@@ -187,7 +187,7 @@ class SplitPenaltyTest(yapf_test_helper.YAPFTest):
         (')', VERY_STRONGLY_CONNECTED),
         (':', STRONGLY_CONNECTED),
         ('37', None),
-        (',', None),
+        (',', UNBREAKABLE),
         ('}', None),
     ])
 

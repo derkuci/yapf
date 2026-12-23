@@ -112,6 +112,7 @@ class PyTreeUnwrapper(pytree_visitor.PyTreeVisitor):
     if self._cur_logical_line.tokens:
       self._logical_lines.append(self._cur_logical_line)
       _MatchBrackets(self._cur_logical_line)
+      _IdentifyElements(self._cur_logical_line)
       _IdentifyParameterLists(self._cur_logical_line)
       _AdjustSplitPenalty(self._cur_logical_line)
     self._cur_logical_line = logical_line.LogicalLine(self._cur_depth)
@@ -347,6 +348,32 @@ def _MatchBrackets(line):
       if id(pytree_utils.GetOpeningBracket(token.node)) == id(bracket.node):
         bracket.container_elements.append(token)
         token.container_opening = bracket
+
+
+def _IdentifyElements(line):
+  """Record the innermost bracketed element of every token.
+
+  Only commas that belong to the brackets separate elements. The commas between
+  lambda parameters or comprehension targets are part of an element.
+
+  Arguments:
+    line: (LogicalLine) A logical line.
+  """
+  elements = []
+  for token in line.tokens:
+    if token.ClosesScope():
+      elements.pop().last_token = token.previous_token
+
+    if elements:
+      token.element = elements[-1]
+      opening = token.element.opening_bracket
+      if (token.value == ',' and
+          token.node.parent.parent is opening.node.parent):
+        token.element.last_token = token.previous_token
+        elements[-1] = object_state.Element(opening, token.next_token)
+
+    if token.OpensScope():
+      elements.append(object_state.Element(token, token.next_token))
 
 
 def _IdentifyParameterLists(line):

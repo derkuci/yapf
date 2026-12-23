@@ -5,8 +5,8 @@
 ## (0.41.0) UNRELEASED
 ### Added
 - Optional bounded layout search settings for large logical lines. The bounded
-  search can improve performance but may produce different formatting from the
-  exact search.
+  search takes over when a line is too large for the exact search. It can improve
+  performance but may produce different formatting for these lines.
 - New `DISABLE_SPLIT_LIST_WITH_COMMENT` flag.
  `DISABLE_SPLIT_LIST_WITH_COMMENT` is a new knob that changes the
   behavior of splitting a list when a comment is present inside the list.
@@ -73,11 +73,21 @@
 - Remove dependency on importlib-metadata
 - Remove dependency on tomli when using >= py311
 - Format '.pyi' type sub files.
+- Wrap dictionaries and sets by the same rules as lists and tuples. A dictionary
+  key and its value count as one element, and an element that needs several lines
+  starts on its own line. Neighboring containers with a line break after their
+  opening bracket still share a line, as in `], [` and `}, {`.
+- Prefer splitting between the elements of a container over splitting an element
+  that fits on its own line, regardless of the number of elements.
+- Split before the first element of a container when aligning the following lines
+  with it would indent them too deeply.
 ### Fixed
 - Fix SPLIT_ARGUMENTS_WHEN_COMMA_TERMINATED for one-item named argument lists
   by taking precedence over SPLIT_BEFORE_NAMED_ASSIGNS.
 - Fix SPLIT_ALL_COMMA_SEPARATED_VALUES and SPLIT_ALL_TOP_LEVEL_COMMA_SEPARATED_VALUES
   being too agressive for lambdas and unpacking.
+- Prefer splitting after an operator over splitting a container in its operand
+  when the elements start with a parenthesis, as for all other elements.
 
 ## [0.40.2] 2023-09-22
 ### Changes

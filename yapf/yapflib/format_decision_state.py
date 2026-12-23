@@ -27,12 +27,20 @@ through the code to commit the whitespace formatting.
 """
 
 from yapf.pytree import split_penalty
+from yapf.pytree.pytree_utils import HasContainerElements
+from yapf.pytree.pytree_utils import IsComprehension
 from yapf.pytree.pytree_utils import IsContainerOpening
 from yapf.pytree.pytree_utils import NodeName
 from yapf.yapflib import logical_line
 from yapf.yapflib import object_state
 from yapf.yapflib import style
 from yapf.yapflib import subtypes
+
+SPLIT_NONE = 0
+SPLIT_HARD = 1
+SPLIT_SOFT = 2
+_BASE_SPLIT_PENALTY = 10
+_INDENTATION_PENALTY = 50
 
 
 class FormatDecisionState(object):
@@ -110,6 +118,12 @@ class FormatDecisionState(object):
              self.comp_stack == other.comp_stack and
              self.param_list_stack == other.param_list_stack))
 
+  def Layout(self):
+    """Return everything that decides which layouts can follow this state."""
+    return (self.next_token, self.column, self.lowest_level_on_line,
+            tuple([state.Layout() for state in self.stack]),
+            tuple(self.comp_stack), tuple(self.param_list_stack))
+
   def __ne__(self, other):
     return not self == other
 
@@ -126,7 +140,7 @@ class FormatDecisionState(object):
     """Determine if we can split before the next token.
 
     Arguments:
-      must_split: (bool) A newline was required before this token.
+      must_split: (int) The split requirement before this token.
 
     Returns:
       True if the line can be split before the next token.
@@ -137,14 +151,16 @@ class FormatDecisionState(object):
     if current.is_pseudo:
       return False
 
-    if (not must_split and subtypes.DICTIONARY_KEY_PART in current.subtypes and
+    if (must_split == SPLIT_NONE and
+        subtypes.DICTIONARY_KEY_PART in current.subtypes and
         subtypes.DICTIONARY_KEY not in current.subtypes and
         not style.Get('ALLOW_MULTILINE_DICTIONARY_KEYS')):
       # In some situations, a dictionary may be multiline, but pylint doesn't
       # like it. So don't allow it unless forced to.
       return False
 
-    if (not must_split and subtypes.DICTIONARY_VALUE in current.subtypes and
+    if (must_split == SPLIT_NONE and
+        subtypes.DICTIONARY_VALUE in current.subtypes and
         not style.Get('ALLOW_SPLIT_BEFORE_DICT_VALUE')):
       return False
 
@@ -167,36 +183,40 @@ class FormatDecisionState(object):
     return current.can_break_before
 
   def MustSplit(self):
-    """Returns True if the line must split before the next token."""
+    """Returns the split requirement before the next token.
+
+    A hard split excludes the same-line candidate. A soft split keeps both
+    candidates in the layout search and only waives the base split penalty.
+    """
     current = self.next_token
     previous = current.previous_token
 
     if current.is_pseudo:
-      return False
+      return SPLIT_NONE
 
     if current.must_break_before:
-      return True
+      return SPLIT_HARD
 
     if not previous:
-      return False
+      return SPLIT_NONE
 
     if style.Get('SPLIT_ALL_COMMA_SEPARATED_VALUES') and previous.value == ',':
       if (subtypes.COMP_FOR in current.subtypes or
           subtypes.LAMBDEF in current.subtypes):
-        return False
+        return SPLIT_NONE
 
-      return True
+      return SPLIT_HARD
 
     if (style.Get('FORCE_MULTILINE_DICT') and
         subtypes.DICTIONARY_KEY in current.subtypes and not current.is_comment):
-      return True
+      return SPLIT_HARD
 
     if (style.Get('SPLIT_ALL_TOP_LEVEL_COMMA_SEPARATED_VALUES') and
         previous.value == ','):
 
       if (subtypes.COMP_FOR in current.subtypes or
           subtypes.LAMBDEF in current.subtypes):
-        return False
+        return SPLIT_NONE
 
       # Avoid breaking in a container that fits in the current line if possible
       opening = _GetOpeningBracket(current)
@@ -204,17 +224,18 @@ class FormatDecisionState(object):
       # Can't find opening bracket, behave the same way as
       # SPLIT_ALL_COMMA_SEPARATED_VALUES.
       if not opening:
-        return True
+        return SPLIT_HARD
 
       if current.is_comment:
         # Don't require splitting before a comment, since it may be related to
         # the current line.
-        return False
+        return SPLIT_NONE
 
       # Allow the fallthrough code to handle the closing bracket.
       if current != opening.matching_bracket:
         # If the container doesn't fit in the current line, must split
-        return not self._ContainerFitsOnStartLine(opening)
+        return (SPLIT_HARD
+                if not self._ContainerFitsOnStartLine(opening) else SPLIT_NONE)
 
     ###########################################################################
     # List Splitting
@@ -223,34 +244,38 @@ class FormatDecisionState(object):
         style.Get('INDENT_CLOSING_BRACKETS'))
     if current.ClosesScope():
       if subtypes.SUBSCRIPT_BRACKET in current.subtypes:
-        return (previous.value == ',' and
+        return (SPLIT_HARD if previous.value == ',' and
                 not style.Get('DISABLE_ENDING_COMMA_HEURISTIC') and
                 (style.Get('SPLIT_BEFORE_CLOSING_BRACKET') or
                  style.Get('INDENT_CLOSING_BRACKETS')) and
-                self.stack[-1].split_before_closing_bracket)
+                self.stack[-1].split_before_closing_bracket else SPLIT_NONE)
       container = IsContainerOpening(current.matching_bracket.node)
       if (current.value == ')' and previous.value == ',' and not container and
           not _HasSingleComma(current.matching_bracket)):
-        return True
+        return SPLIT_HARD
       if _SeparateClosingBracket(current):
-        return (self.stack[-1].split_before_closing_bracket and
-                current.node_split_penalty != split_penalty.UNBREAKABLE)
+        return (SPLIT_HARD if self.stack[-1].split_before_closing_bracket and
+                current.node_split_penalty != split_penalty.UNBREAKABLE else
+                SPLIT_NONE)
 
     split_first_argument = (
         style.Get('SPLIT_BEFORE_FIRST_ARGUMENT') and
-        _OpensArgumentList(previous))
+        (_OpensArgumentList(previous) or
+         (previous.value == '(' and not previous.is_pseudo and
+          not IsContainerOpening(previous.node) and
+          not _IsCompoundStatement(self.line.first))))
     if (previous.OpensScope() and not current.ClosesScope() and
         subtypes.SUBSCRIPT_BRACKET not in previous.subtypes and
         (split_brackets or split_first_argument)):
       if style.Get('COALESCE_BRACKETS') and current.OpensScope():
-        return False
+        return SPLIT_NONE
 
       last_token = previous.matching_bracket
       if (_IsLastScopeInLine(previous) and
           not logical_line.IsSurroundedByBrackets(previous)):
         last_token = _LastTokenInLine(last_token)
       if not self._FitsOnLine(current, last_token):
-        return True
+        return SPLIT_HARD
 
     if (style.Get('SPLIT_BEFORE_EXPRESSION_AFTER_OPENING_PAREN') and
         current.is_name):
@@ -274,41 +299,55 @@ class FormatDecisionState(object):
         pptoken = previous.previous_token
         if (pptoken and not pptoken.is_name and not pptoken.is_keyword and
             SurroundedByParens(current)):
-          return True
+          return SPLIT_HARD
 
     pprevious = previous.previous_token
+    element = current.element
     first_element = (
         IsContainerOpening(previous.node) and
         not (pprevious and pprevious.OpensScope()))
     if self.paren_level and (previous.value == ',' or first_element):
       tok = current.next_token
       if current.is_name:
+        if (tok and tok.value == '=' and
+            NodeName(current.node.parent) == 'argument'):
+          tok = tok.next_token
         while tok and (tok.is_name or tok.value == '.'):
           tok = tok.next_token
         # Avoid joining multiline calls with '), Bar(' on the same line.
         if (tok and _OpensArgumentList(tok) and
             not self._FitsOnLine(current, tok.matching_bracket)):
-          return True
+          return (SPLIT_SOFT if previous.value == ',' and
+                  IsContainerOpening(element.opening_bracket.node) and
+                  self._ElementFitsOnNewline(element, -1) else SPLIT_HARD)
       elif current.is_string:
         while tok and tok.is_string:
           tok = tok.next_token
         if tok and tok.value == '%':
           if first_element:
-            return not self._ContainerFitsOnStartLine(previous)
-          opening = logical_line.IsSurroundedByBrackets(current)
-          if opening and IsContainerOpening(opening.node):
-            while (tok.next_token is not opening.matching_bracket and
-                   tok.next_token.value != ','):
-              tok = tok.next_token
-              if tok.OpensScope():
-                tok = tok.matching_bracket
-            return not self._FitsThroughClosingBrackets(tok)
+            return (SPLIT_HARD if not self._ContainerFitsOnStartLine(previous)
+                    else SPLIT_NONE)
+          if IsContainerOpening(element.opening_bracket.node):
+            return (SPLIT_HARD
+                    if not self._FitsThroughClosingBrackets(element.last_token)
+                    else SPLIT_NONE)
 
-    if (previous.value == ',' and current.value in '([' and
+      if subtypes.DICTIONARY_KEY in current.subtypes:
+        # A key and its value form one element, like a tuple within a list.
+        opening = element.opening_bracket
+        end = element.last_token
+        last = end.previous_token if end.is_pseudo else end
+        if (last.ClosesScope() and
+            not IsComprehension(opening.node.next_sibling) and
+            not self._FitsThroughClosingBrackets(end)):
+          return SPLIT_HARD
+
+    if (previous.value == ',' and element and element.first_token is current and
         IsContainerOpening(current.node) and
-        NodeName(previous.node.parent) in {'listmaker', 'testlist_gexp'} and
+        IsContainerOpening(element.opening_bracket.node) and
+        not _FirstElementStartsLine(current) and
         not self._FitsThroughClosingBrackets(current.matching_bracket)):
-      return True
+      return SPLIT_HARD
 
     ###########################################################################
     # Dict/Set Splitting
@@ -329,13 +368,13 @@ class FormatDecisionState(object):
             #   - The dictionary fits on a line, and
             #   - The function call isn't part of a builder-style call and
             #   - The dictionary has one entry and no trailing comma
-            return False
-      return True
+            return SPLIT_NONE
+      return SPLIT_HARD
 
     if (style.Get('SPLIT_BEFORE_DICT_SET_GENERATOR') and
         subtypes.DICT_SET_GENERATOR in current.subtypes):
       # Split before a dict/set generator.
-      return True
+      return SPLIT_HARD
 
     if (subtypes.DICTIONARY_VALUE in current.subtypes or
         (previous.is_pseudo and previous.value == '(' and
@@ -345,7 +384,8 @@ class FormatDecisionState(object):
       if not current.OpensScope():
         opening = _GetOpeningBracket(current)
         if not self._EachDictEntryFitsOnOneLine(opening):
-          return style.Get('ALLOW_SPLIT_BEFORE_DICT_VALUE')
+          return (SPLIT_HARD
+                  if style.Get('ALLOW_SPLIT_BEFORE_DICT_VALUE') else SPLIT_NONE)
 
     if previous.value == '{':
       # Split if the dict/set cannot fit on one line and ends in a comma.
@@ -353,7 +393,7 @@ class FormatDecisionState(object):
       if (not self._FitsOnLine(previous, closing) and
           closing.previous_token.value == ','):
         self.stack[-1].split_before_closing_bracket = True
-        return True
+        return SPLIT_HARD
 
     ###########################################################################
     # Argument List Splitting
@@ -365,7 +405,7 @@ class FormatDecisionState(object):
       if opening and _OpensArgumentList(opening):
         if previous.value in '(,':
           if opening.matching_bracket.previous_token.value == ',':
-            return True
+            return SPLIT_HARD
 
     if (style.Get('SPLIT_BEFORE_NAMED_ASSIGNS') and not current.is_comment and
         subtypes.DEFAULT_OR_NAMED_ASSIGN_ARG_LIST in current.subtypes):
@@ -385,23 +425,25 @@ class FormatDecisionState(object):
               logical_line.IsSurroundedByBrackets(previous)):
             # An argument to a function is a function call with named
             # assigns.
-            return False
+            return SPLIT_NONE
 
           # Don't split if not required
           if (not style.Get('SPLIT_BEFORE_EXPRESSION_AFTER_OPENING_PAREN') and
               not split_first_argument):
-            return False
+            return SPLIT_NONE
 
           column = self.column - self.stack[-1].last_space
-          return column > style.Get('CONTINUATION_INDENT_WIDTH')
+          return (SPLIT_HARD if column > style.Get('CONTINUATION_INDENT_WIDTH')
+                  else SPLIT_NONE)
 
         opening = _GetOpeningBracket(current)
         if opening:
-          return not self._ContainerFitsOnStartLine(opening)
+          return (SPLIT_HARD if not self._ContainerFitsOnStartLine(opening) else
+                  SPLIT_NONE)
 
     if (current.value not in '{)' and previous.value == '(' and
         self._ArgumentListHasDictionaryEntry(current)):
-      return True
+      return SPLIT_HARD
 
     if ((current.is_name or current.value in {'*', '**'}) and
         previous.value == ','):
@@ -428,7 +470,7 @@ class FormatDecisionState(object):
               (opening.matching_bracket.next_token and
                opening.matching_bracket.next_token.value != ',' and
                not opening.matching_bracket.next_token.ClosesScope())):
-            return True
+            return SPLIT_HARD
 
     # A function call with a dictionary as its first argument may result in
     # unreadable formatting if the dictionary spans multiple lines. The
@@ -445,7 +487,7 @@ class FormatDecisionState(object):
       dict_end = current.matching_bracket
       next_token = dict_end.next_token
       if next_token.value == ',' and not self._FitsOnLine(current, dict_end):
-        return True
+        return SPLIT_HARD
 
     if (current.is_name and pprevious and pprevious.is_name and
         previous.value == '('):
@@ -465,7 +507,7 @@ class FormatDecisionState(object):
         # Instead, enforce a split before that argument to keep things looking
         # good.
         if style.Get('SPLIT_BEFORE_EXPRESSION_AFTER_OPENING_PAREN'):
-          return True
+          return SPLIT_HARD
 
         opening = _GetOpeningBracket(current)
         if (opening and opening.value == '(' and opening.previous_token and
@@ -487,7 +529,7 @@ class FormatDecisionState(object):
                 (opening.matching_bracket.next_token and
                  opening.matching_bracket.next_token.value != ',' and
                  not opening.matching_bracket.next_token.ClosesScope())):
-              return True
+              return SPLIT_HARD
 
     if (previous.OpensScope() and not current.OpensScope() and
         not current.is_comment and
@@ -497,26 +539,28 @@ class FormatDecisionState(object):
         token = current
         while token != previous.matching_bracket:
           if token.is_comment:
-            return True
+            return SPLIT_HARD
           token = token.next_token
       if IsContainerOpening(previous.node):
-        if (previous.value == '{' or subtypes.COMP_EXPR in current.subtypes or
+        if (subtypes.COMP_EXPR in current.subtypes or
             style.Get('SPLIT_ALL_COMMA_SEPARATED_VALUES') or
             style.Get('SPLIT_ALL_TOP_LEVEL_COMMA_SEPARATED_VALUES')):
-          return not self._FitsOnLine(current, previous.matching_bracket)
+          return (SPLIT_HARD
+                  if not self._FitsOnLine(current, previous.matching_bracket)
+                  else SPLIT_NONE)
       elif (_OpensArgumentList(previous) and
             not self._FitsOnLine(previous, previous.matching_bracket)):
         if len(previous.container_elements) == 1:
-          return False
+          return SPLIT_NONE
 
         elements = previous.container_elements + [previous.matching_bracket]
         for start, end in zip(elements, elements[1:]):
           if not start.OpensScope() and not self._FitsOnLine(start, end):
-            return True
+            return SPLIT_HARD
 
         if (self.column_limit - self.column) / float(self.column_limit) < 0.3:
           # Try not to squish all of the arguments off to the right.
-          return True
+          return SPLIT_HARD
 
     ###########################################################################
     # Original Formatting Splitting
@@ -526,18 +570,18 @@ class FormatDecisionState(object):
     if (style.Get('SPLIT_BEFORE_BITWISE_OPERATOR') and current.value in '&|' and
         previous.lineno < current.lineno):
       # Retain the split before a bitwise operator.
-      return True
+      return SPLIT_HARD
 
     if (current.is_comment and
         previous.lineno < current.lineno - current.value.count('\n')):
       # If a comment comes in the middle of a logical line (like an if
       # conditional with comments interspersed), then we want to split if the
       # original comments were on a separate line.
-      return True
+      return SPLIT_HARD
 
-    return False
+    return SPLIT_NONE
 
-  def AddTokenToState(self, newline, dry_run, must_split=False):
+  def AddTokenToState(self, newline, dry_run, must_split=SPLIT_NONE):
     """Add a token to the format decision state.
 
     Allow the heuristic to try out adding the token with and without a newline.
@@ -547,7 +591,7 @@ class FormatDecisionState(object):
       newline: (bool) Add the token on a new line if True.
       dry_run: (bool) Don't commit whitespace changes to the FormatToken if
         True.
-      must_split: (bool) A newline was required before this token.
+      must_split: (int) The split requirement before this token.
 
     Returns:
       The penalty of splitting after the current token.
@@ -587,6 +631,8 @@ class FormatDecisionState(object):
       current.AddWhitespacePrefix(newlines_before=0, spaces=spaces)
 
     if previous.OpensScope():
+      has_deep_indentation = (not current.is_comment and
+                              self._HasDeepIndentation(previous))
       if not current.is_comment:
         # Align closing scopes that are on a newline with the opening scope:
         #
@@ -600,6 +646,7 @@ class FormatDecisionState(object):
       else:
         self.stack[-1].closing_scope_indent = (
             self.stack[-1].indent - style.Get('CONTINUATION_INDENT_WIDTH'))
+      self.stack[-1].has_deep_indentation = has_deep_indentation
 
     self.column += spaces
 
@@ -612,7 +659,7 @@ class FormatDecisionState(object):
     Arguments:
       dry_run: (bool) Don't commit whitespace changes to the FormatToken if
         True.
-      must_split: (bool) A newline was required before this token.
+      must_split: (int) The split requirement before this token.
 
     Returns:
       The split penalty for splitting after the current state.
@@ -637,8 +684,9 @@ class FormatDecisionState(object):
     if (previous.OpensScope() or
         (previous.is_comment and previous.previous_token is not None and
          previous.previous_token.OpensScope())):
-      dedent = (style.Get('CONTINUATION_INDENT_WIDTH'),
-                0)[style.Get('INDENT_CLOSING_BRACKETS')]
+      dedent = (
+          style.Get('CONTINUATION_INDENT_WIDTH'), 0
+      )[style.Get('INDENT_CLOSING_BRACKETS')]
       self.stack[-1].closing_scope_indent = (
           max(0, self.stack[-1].indent - dedent))
       self.stack[-1].split_before_closing_bracket = True
@@ -646,7 +694,25 @@ class FormatDecisionState(object):
     # Calculate the split penalty.
     penalty = current.split_penalty
 
-    if must_split:
+    # Every continuation line inside a deeply aligned container costs the same,
+    # so that splitting an element is no way around splitting between elements.
+    for state in self.stack:
+      if state.has_deep_indentation:
+        penalty += _INDENTATION_PENALTY * state.indent
+        break
+
+    # An element that fits on its own line could have been moved there instead.
+    # Charge this as a split of its container even when the current token has a
+    # hard split, since the hard split may only be required by the element's
+    # internal layout.
+    for state in self._ContainersWithWholeElement():
+      state.num_line_splits += 1
+      penalty += (
+          _BASE_SPLIT_PENALTY +
+          style.Get('SPLIT_PENALTY_FOR_ADDED_LINE_SPLIT') *
+          state.num_line_splits)
+
+    if must_split == SPLIT_HARD:
       # Don't penalize for a must split.
       return penalty
 
@@ -670,7 +736,8 @@ class FormatDecisionState(object):
       if not pprev or not pprev.is_name:
         penalty += 10
 
-    return penalty + 10
+    return (penalty if must_split == SPLIT_SOFT else penalty +
+            _BASE_SPLIT_PENALTY)
 
   def MoveStateToNextToken(self):
     """Calculate format decision state information and move onto the next token.
@@ -967,6 +1034,20 @@ class FormatDecisionState(object):
   def _FitsThroughClosingBrackets(self, end):
     """Include adjacent closing brackets and a trailing comma in the width."""
     level = -2 if end.matching_bracket is self.next_token.previous_token else -1
+    end = self._LastAdjacentToken(end, level)
+    width = end.total_length - self.next_token.previous_token.total_length
+    return self.column + width <= self.column_limit
+
+  def _LastAdjacentToken(self, end, level):
+    """Skip the closing brackets and the comma that stay on the end's line.
+
+    Arguments:
+      end: (FormatToken) The last token of an element or a closing bracket.
+      level: (int) The index in the stack of the brackets around the end token.
+
+    Returns:
+      The last token that shares the line with the end token.
+    """
     while end.next_token and end.next_token.ClosesScope():
       if (self.stack[level].split_before_closing_bracket and
           _SeparateClosingBracket(end.next_token)):
@@ -975,8 +1056,51 @@ class FormatDecisionState(object):
       level -= 1
     if end.next_token and end.next_token.value == ',':
       end = end.next_token
-    width = end.total_length - self.next_token.previous_token.total_length
-    return self.column + width <= self.column_limit
+    return end
+
+  def _ContainersWithWholeElement(self):
+    """Yield the containers whose current element fits on its own line.
+
+    Only elements with brackets around the next token are considered. A split
+    outside of such brackets already counts as a split of the container.
+
+    Function argument lists participate in the same competition. An argument
+    containing an inner split can often be moved to its own continuation line,
+    so the inner split should account for that alternative as well.
+    """
+    current = self.next_token
+    if current.ClosesScope():
+      return
+
+    element = current.element
+    level = -1
+    inside_brackets = False
+    while element:
+      opening = element.opening_bracket
+      holds_elements = (
+          _OpensArgumentList(opening) or IsContainerOpening(opening.node) and
+          HasContainerElements(opening.node))
+      if (inside_brackets and holds_elements and
+          self._ElementFitsOnNewline(element, level)):
+        yield self.stack[level]
+      inside_brackets = inside_brackets or not opening.is_pseudo
+      element = opening.element
+      level -= 1
+
+  def _ElementFitsOnNewline(self, element, level):
+    """Return whether the element fits on its own line.
+
+    Arguments:
+      element: (Element) The element to place on a continuation line.
+      level: (int) The index in the stack of the brackets around the element.
+    """
+    first = element.first_token
+    last = element.last_token
+    if last.total_must_breaks > first.total_must_breaks:
+      return False
+    end = self._LastAdjacentToken(last, level)
+    width = end.total_length - first.total_length + len(first.value)
+    return self.stack[level].indent + width <= self.column_limit
 
   def _FitsOnLine(self, start, end):
     """Determines if line between start and end can fit on the current line."""
@@ -1088,6 +1212,22 @@ class FormatDecisionState(object):
     return (opening.matching_bracket.total_length - opening.total_length +
             self.stack[-1].indent) <= self.column_limit
 
+  def _HasDeepIndentation(self, opening):
+    """Return whether aligning with the first element indents too deeply."""
+    if not (IsContainerOpening(opening.node) and
+            HasContainerElements(opening.node)):
+      return False
+    indent = self.stack[-1].indent
+    previous = opening.previous_token
+    if previous and previous.OpensScope():
+      if (not IsContainerOpening(previous.node) and
+          subtypes.SUBSCRIPT_BRACKET not in previous.subtypes):
+        return False
+      width = opening.matching_bracket.total_length - opening.total_length
+      if indent + width > self.column_limit:
+        return False
+    return self.column - indent > 2 * style.Get('INDENT_WIDTH')
+
 
 _COMPOUND_STMTS = frozenset({
     'for',
@@ -1106,6 +1246,19 @@ def _SeparateClosingBracket(closing):
           style.Get('INDENT_CLOSING_BRACKETS') or
           (style.Get('SPLIT_BEFORE_CLOSING_BRACKET') and
            IsContainerOpening(closing.matching_bracket.node)))
+
+
+def _FirstElementStartsLine(opening):
+  """Return whether a line break always comes before the first element.
+
+  Moving such a container to its own line does not keep it in one piece, so it
+  can follow the previous container, as in '], ['.
+  """
+  first = opening.next_token
+  return (first.is_comment or first.must_break_before or
+          subtypes.DICTIONARY_KEY in first.subtypes and
+          (style.Get('EACH_DICT_ENTRY_ON_SEPARATE_LINE') or
+           style.Get('FORCE_MULTILINE_DICT')))
 
 
 def _IsCompoundStatement(token):
@@ -1216,6 +1369,8 @@ class _ParenState(object):
     split_before_closing_bracket: Whether a newline needs to be inserted before
       the closing bracket. We only want to insert a newline before the closing
       bracket if there also was a newline after the beginning left bracket.
+    has_deep_indentation: Whether the first element was kept on the opening
+      bracket's line and established a deep continuation indentation.
     num_line_splits: Number of line splits this _ParenState contains already.
       Each subsequent line split gets an increasing penalty.
   """
@@ -1227,12 +1382,14 @@ class _ParenState(object):
     self.last_space = last_space
     self.closing_scope_indent = 0
     self.split_before_closing_bracket = False
+    self.has_deep_indentation = False
     self.num_line_splits = 0
 
   def Clone(self):
     state = _ParenState(self.indent, self.last_space)
     state.closing_scope_indent = self.closing_scope_indent
     state.split_before_closing_bracket = self.split_before_closing_bracket
+    state.has_deep_indentation = self.has_deep_indentation
     state.num_line_splits = self.num_line_splits
     return state
 
@@ -1248,5 +1405,9 @@ class _ParenState(object):
     return not self == other
 
   def __hash__(self, *args, **kwargs):
-    return hash((self.indent, self.last_space, self.closing_scope_indent,
-                 self.split_before_closing_bracket, self.num_line_splits))
+    return hash((self.Layout(), self.num_line_splits))
+
+  def Layout(self):
+    """Return the attributes that affect the layout and not only the penalty."""
+    return (self.indent, self.last_space, self.closing_scope_indent,
+            self.split_before_closing_bracket, self.has_deep_indentation)
