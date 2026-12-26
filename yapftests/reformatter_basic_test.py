@@ -48,9 +48,9 @@ class BasicReformatterTest(yapf_test_helper.YAPFTest):
       self.assertEqual(reformatter._GetSearchWidth(state), 4)
 
       style.SetGlobalStyle(
-          style.CreateStyleFromConfig('{search_max_candidates_per_token: 64, '
-                                      'search_states_budget: %d}' %
-                                      (token_count * 8)))
+          style.CreateStyleFromConfig(
+              '{search_max_candidates_per_token: 64, '
+              'search_states_budget: %d}' % (token_count * 8)))
       self.assertEqual(reformatter._GetSearchWidth(state), 8)
     finally:
       style.SetGlobalStyle(style.CreateYapfStyle())
@@ -1289,9 +1289,9 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
         def f():
 
           def g():
-            while (xxxxxxxxxxxxxxxxxxxxx(yyyyyyyyyyyyy[zzzzz]) == 'aaaaaaaaaaa' and
-                   xxxxxxxxxxxxxxxxxxxxx(
-                       yyyyyyyyyyyyy[zzzzz].aaaaaaaa[0]) == 'bbbbbbb'):
+            while (
+                xxxxxxxxxxxxxxxxxxxxx(yyyyyyyyyyyyy[zzzzz]) == 'aaaaaaaaaaa' and
+                xxxxxxxxxxxxxxxxxxxxx(yyyyyyyyyyyyy[zzzzz].aaaaaaaa[0]) == 'bbbbbbb'):
               pass
     """)  # noqa
     llines = yapf_test_helper.ParseAndUnwrap(code)
@@ -1731,6 +1731,7 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
 
         c = (aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa is bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)
         c = (aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa <= bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)
+        c = (aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa == bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)
     """)  # noqa
     expected_code = textwrap.dedent("""\
         c = (
@@ -1749,6 +1750,9 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
         c = (
             aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
             <= bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)
+        c = (
+            aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+            == bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)
     """)
     llines = yapf_test_helper.ParseAndUnwrap(code)
     self.assertCodeEqual(expected_code, reformatter.Reformat(llines))
@@ -1884,6 +1888,21 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
             'a',
             'b',
             'c'  # hello world
+        ]
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(code)
+    self.assertCodeEqual(code, reformatter.Reformat(llines))
+
+  def testInterstitialCommentInNestedSequence(self):
+    """An internal comment need not separate the opening bracket from a pair."""
+    self.addCleanup(style.SetGlobalStyle, style.CreateYapfStyle())
+    config = style.CreateYapfStyle()
+    config['DISABLE_SPLIT_LIST_WITH_COMMENT'] = True
+    style.SetGlobalStyle(config)
+    code = textwrap.dedent("""\
+        edges = [
+            (0, 0,  # start
+             10, 20),
         ]
     """)
     llines = yapf_test_helper.ParseAndUnwrap(code)
@@ -3084,6 +3103,7 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
         a_long_name = ('a_first', 'b_second', 'c_third', 'd4')
         a_long_name = {'a_first', 'b_second', 'c_third', 'd4'}
         a_long_name = {'a': 'first', 'b': 'second', 'c': 'third'}
+        convert(image, attributes={'height': 600, 'width': 800, 'color': 'red'})
         names = frozenset(['a_first', 'b_second', 'c_third'])
         names = frozenset({'a_first', 'b_second', 'c_third'})
     """)
@@ -3110,10 +3130,40 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
             'a': 'first', 'b': 'second',
             'c': 'third'
         }
+        convert(image,
+                attributes={
+                    'height': 600, 'width': 800,
+                    'color': 'red'
+                })
         names = frozenset(
             ['a_first', 'b_second', 'c_third'])
         names = frozenset(
             {'a_first', 'b_second', 'c_third'})
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(code)
+    self.assertCodeEqual(expected, reformatter.Reformat(llines))
+
+  def testClosingBracketStaysWithLastElement(self):
+    """Split before a closing bracket only after splitting at the opening."""
+    self.addCleanup(style.SetGlobalStyle, style.CreateYapfStyle())
+    config = style.CreateGoogleStyle()
+    config['COLUMN_LIMIT'] = 45
+    style.SetGlobalStyle(config)
+    code = textwrap.dedent("""\
+        names = [lookup(prefix, suffix)] if enabled else []
+        names = {first} | {lookup(name) for name in others}
+        names = (first, last) + (middle_name, other_name, one)
+    """)
+    expected = textwrap.dedent("""\
+        names = [
+            lookup(prefix, suffix)
+        ] if enabled else []
+        names = {first} | {
+            lookup(name) for name in others
+        }
+        names = (first, last) + (
+            middle_name, other_name, one
+        )
     """)
     llines = yapf_test_helper.ParseAndUnwrap(code)
     self.assertCodeEqual(expected, reformatter.Reformat(llines))
@@ -3193,11 +3243,38 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
     config['COLUMN_LIMIT'] = 40
     config['SPLIT_BEFORE_NAMED_ASSIGNS'] = False
     style.SetGlobalStyle(config)
-    code = "connect(server, names=['first', 'second'], timeout=10)\n"
+    code = textwrap.dedent("""\
+        connect(server, names=['first', 'second'], timeout=10)
+        dict(aaaa=dict(first=[1, 11, 22], second=None, third=[1, 11, 22]))
+        draw(get_x(p) - dx, get_y(p) - dy, radius, color)
+        draw(center_x - dx, center_y - dy, radius, color)
+        draw(center, radius, **({'color': red} if night else {}))
+        draw(center.x for center in find(shapes, index))
+        class Point(pair('x', 'y'), Shape, Comparable): pass
+    """)
     expected = textwrap.dedent("""\
         connect(server,
                 names=['first', 'second'],
                 timeout=10)
+        dict(aaaa=dict(first=[1, 11, 22],
+                       second=None,
+                       third=[1, 11, 22]))
+        draw(get_x(p) - dx, get_y(p) - dy,
+             radius, color)
+        draw(center_x - dx, center_y - dy,
+             radius, color)
+        draw(
+            center, radius,
+            **({
+                'color': red
+            } if night else {}))
+        draw(center.x
+             for center in find(shapes, index))
+
+
+        class Point(pair('x', 'y'), Shape,
+                    Comparable):
+            pass
     """)
     llines = yapf_test_helper.ParseAndUnwrap(code)
     self.assertCodeEqual(expected, reformatter.Reformat(llines))
@@ -3208,7 +3285,12 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
     config = style.CreateGoogleStyle()
     config['COLUMN_LIMIT'] = 40
     style.SetGlobalStyle(config)
-    code = 'check(lines, [compute(alpha, beta, gamma, delta,),])\n'
+    code = textwrap.dedent("""\
+        check(lines, [compute(alpha, beta, gamma, delta,),])
+        check([box(width + margin, height + margin, index),
+               box(width + offset, height + offset, index),])
+        labels.update((name, len(name)) for name in ['left', 'right',])
+    """)
     expected = textwrap.dedent("""\
         check(lines, [
             compute(
@@ -3218,6 +3300,17 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
                 delta,
             ),
         ])
+        check([
+            box(width + margin, height + margin,
+                index),
+            box(width + offset, height + offset,
+                index),
+        ])
+        labels.update(
+            (name, len(name)) for name in [
+                'left',
+                'right',
+            ])
     """)
     llines = yapf_test_helper.ParseAndUnwrap(code)
     self.assertCodeEqual(expected, reformatter.Reformat(llines))
@@ -3255,6 +3348,8 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
     code = textwrap.dedent("""\
         names = [name for name in ['first', 'middle', 'last']]
         tags = {name for name in table[['alpha', 'beta', 'gamma']]}
+        ids = [num for offset in offsets if offset is not None
+               for num in range(offset + lower, offset + upper)]
     """)
     expected = textwrap.dedent("""\
         names = [
@@ -3265,6 +3360,35 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
             name for name in
             table[['alpha', 'beta', 'gamma']]
         }
+        ids = [
+            num for offset in offsets
+            if offset is not None
+            for num in range(offset + lower,
+                             offset + upper)
+        ]
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(code)
+    self.assertCodeEqual(expected, reformatter.Reformat(llines))
+
+  def testKeepArithmeticArgumentsWhole(self):
+    """Split between arguments instead of splitting at an operator."""
+    self.addCleanup(style.SetGlobalStyle, style.CreateYapfStyle())
+    config = style.CreateGoogleStyle()
+    config['COLUMN_LIMIT'] = 22
+    config['SPLIT_PENALTY_FOR_ADDED_LINE_SPLIT'] = 100
+    style.SetGlobalStyle(config)
+    code = textwrap.dedent("""\
+        rows = [row for row in zip(names + extra, flags, items * reps, codes)]
+    """)
+    expected = textwrap.dedent("""\
+        rows = [
+            row
+            for row in zip(
+                names + extra,
+                flags,
+                items * reps,
+                codes)
+        ]
     """)
     llines = yapf_test_helper.ParseAndUnwrap(code)
     self.assertCodeEqual(expected, reformatter.Reformat(llines))

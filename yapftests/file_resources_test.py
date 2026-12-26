@@ -365,23 +365,23 @@ class GetCommandLineFilesTest(yapf_test_helper.YAPFTest):
     os.chdir(self.test_tmpdir)
 
     found = sorted(
-        file_resources.GetCommandLineFiles(['test1', 'test2', 'test3'],
-                                           recursive=True,
-                                           exclude=[
-                                               'test1',
-                                               'test2/testinner/',
-                                           ]))
+        file_resources.GetCommandLineFiles(
+            ['test1', 'test2', 'test3'],
+            recursive=True,
+            exclude=[
+                'test1',
+                'test2/testinner/',
+            ]))
 
     self.assertEqual(
         found, ['test3/foo/bar/bas/xxx/testfile3.py'.replace('/', os.path.sep)])
 
     found = sorted(
-        file_resources.GetCommandLineFiles(['.'],
-                                           recursive=True,
-                                           exclude=[
-                                               'test1',
-                                               'test3',
-                                           ]))
+        file_resources.GetCommandLineFiles(
+            ['.'], recursive=True, exclude=[
+                'test1',
+                'test3',
+            ]))
 
     self.assertEqual(
         found, ['./test2/testinner/testfile2.py'.replace('/', os.path.sep)])

@@ -30,6 +30,8 @@ UNBREAKABLE = split_penalty.UNBREAKABLE
 VERY_STRONGLY_CONNECTED = split_penalty.VERY_STRONGLY_CONNECTED
 DOTTED_NAME = split_penalty.DOTTED_NAME
 STRONGLY_CONNECTED = split_penalty.STRONGLY_CONNECTED
+COMPARISON = split_penalty.COMPARISON
+CONNECTED = split_penalty.CONNECTED
 
 
 class SplitPenaltyTest(yapf_test_helper.YAPFTest):
@@ -202,12 +204,12 @@ class SplitPenaltyTest(yapf_test_helper.YAPFTest):
         ('for', 0),
         ('a', STRONGLY_CONNECTED),
         ('in', STRONGLY_CONNECTED),
-        ('foo', STRONGLY_CONNECTED),
+        ('foo', CONNECTED),
         ('if', 0),
         ('a', STRONGLY_CONNECTED),
-        ('.', VERY_STRONGLY_CONNECTED),
-        ('x', DOTTED_NAME),
-        ('==', STRONGLY_CONNECTED),
+        ('.', VERY_STRONGLY_CONNECTED + COMPARISON),
+        ('x', DOTTED_NAME + COMPARISON),
+        ('==', STRONGLY_CONNECTED + COMPARISON),
         ('37', STRONGLY_CONNECTED),
         (']', None),
     ])
@@ -256,11 +258,11 @@ class SplitPenaltyTest(yapf_test_helper.YAPFTest):
     self._CheckPenalties(tree, [
         ('max', None),
         ('(', UNBREAKABLE),
-        ('i', 0),
+        ('i', None),
         ('for', 0),
         ('i', STRONGLY_CONNECTED),
         ('in', STRONGLY_CONNECTED),
-        ('xrange', STRONGLY_CONNECTED),
+        ('xrange', CONNECTED),
         ('(', UNBREAKABLE),
         ('10', STRONGLY_CONNECTED),
         (')', VERY_STRONGLY_CONNECTED),

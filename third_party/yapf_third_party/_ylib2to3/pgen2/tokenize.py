@@ -49,8 +49,9 @@ from .token import OP
 from .token import STRING
 from .token import tok_name
 
-__all__ = [x for x in dir(token) if x[0] != '_'
-          ] + ['tokenize', 'generate_tokens', 'untokenize']
+__all__ = [
+    x for x in dir(token) if x[0] != '_'
+] + ['tokenize', 'generate_tokens', 'untokenize']
 del token
 
 try:

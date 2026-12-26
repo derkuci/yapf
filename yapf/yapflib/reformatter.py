@@ -81,8 +81,8 @@ def Reformat(llines, lines=None):
       _RetainRequiredVerticalSpacing(lline, prev_line, lines)
       _EmitLineUnformatted(state)
 
-    elif _CanPlaceOnSingleLine(lline) and not any(tok.must_break_before
-                                                  for tok in lline.tokens):
+    elif _CanPlaceOnSingleLine(lline) and not any(
+        tok.must_break_before for tok in lline.tokens):
       # The logical line fits on one line.
       while state.next_token:
         state.AddTokenToState(newline=False, dry_run=False)
@@ -247,10 +247,10 @@ def _CanPlaceOnSingleLine(line):
     True if the line can or should be added to a single line. False otherwise.
   """
   token_types = [x.type for x in line.tokens]
-  if (style.Get('SPLIT_ARGUMENTS_WHEN_COMMA_TERMINATED') and
-      any(token_types[token_index - 1] == token.COMMA
-          for token_index, token_type in enumerate(token_types[1:], start=1)
-          if token_type == token.RPAR)):
+  if (style.Get('SPLIT_ARGUMENTS_WHEN_COMMA_TERMINATED') and any(
+      token_types[token_index - 1] == token.COMMA
+      for token_index, token_type in enumerate(token_types[1:], start=1)
+      if token_type == token.RPAR)):
     return False
   if (style.Get('FORCE_MULTILINE_DICT') and token.LBRACE in token_types):
     return False
@@ -484,9 +484,9 @@ def _AnalyzeSolutionSpace(initial_state):
   the solution space (LineStates are the nodes). The algorithm tries to find
   the shortest path (the one with the lowest penalty) from 'initial_state' to
   the state where all tokens are placed. For equal penalties, prefer the path
-  whose deepest optional break is closest to the outermost level. Insertion
-  order breaks remaining ties. We enqueue the state without a line break
-  first, which favors breaking as late as possible.
+  with the smallest maximum depth among optional breaks and breaks required
+  by the remaining width. Insertion order breaks remaining ties. We enqueue
+  the unbroken line first, which favors breaking as late as possible.
 
   Most lines need few states, because the search follows the cheapest layouts
   first. A line that needs too many starts over with the bounded search if it is
@@ -578,7 +578,7 @@ def _AnalyzeSolutionSpaceWithBeam(initial_state, beam_width):
       for newline in (False, True):
         if newline and not node.state.CanSplit(must_split):
           continue
-        if not newline and must_split == format_decision_state.SPLIT_HARD:
+        if not newline and must_split in format_decision_state.REQUIRED_SPLITS:
           continue
 
         max_split_depth = priority.max_split_depth
@@ -668,7 +668,7 @@ def _AddNextStateToQueue(priority, previous_node, newline, count, p_queue,
   if newline and not previous_node.state.CanSplit(must_split):
     # Don't add a newline if the token cannot be split.
     return count
-  if not newline and must_split == format_decision_state.SPLIT_HARD:
+  if not newline and must_split in format_decision_state.REQUIRED_SPLITS:
     # Don't add a token we must split but where we aren't splitting.
     return count
 

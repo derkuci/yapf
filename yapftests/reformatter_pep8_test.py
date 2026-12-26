@@ -135,12 +135,14 @@ class TestsForPEP8Style(yapf_test_helper.YAPFTest):
     expected_formatted_code = textwrap.dedent("""\
         def f():
             if True:
-                zzzzz = '%s-%s' % (xxxxxxxxxxxxxxxxxxxxxxxxxx + 1,
-                                   xxxxxxxxxxxxxxxxx.yyy + 1)
+                zzzzz = '%s-%s' % (
+                    xxxxxxxxxxxxxxxxxxxxxxxxxx + 1, xxxxxxxxxxxxxxxxx.yyy + 1
+                )
                 zzzzz = '%s-%s'.ww(xxxxxxxxxxxxxxxxxxxxxxxxxx + 1,
                                    xxxxxxxxxxxxxxxxx.yyy + 1)
-                zzzzz = '%s-%s' % (xxxxxxxxxxxxxxxxxxxxxxx + 1,
-                                   xxxxxxxxxxxxxxxxxxxxx + 1)
+                zzzzz = '%s-%s' % (
+                    xxxxxxxxxxxxxxxxxxxxxxx + 1, xxxxxxxxxxxxxxxxxxxxx + 1
+                )
                 zzzzz = '%s-%s'.ww(xxxxxxxxxxxxxxxxxxxxxxx + 1,
                                    xxxxxxxxxxxxxxxxxxxxx + 1)
     """)
@@ -191,8 +193,8 @@ class TestsForPEP8Style(yapf_test_helper.YAPFTest):
     """)  # noqa
     expected_formatted_code = textwrap.dedent("""\
         if True:
-            runtime_mins = (program_end_time -
-                            program_start_time).total_seconds() / 60.0
+            runtime_mins = (
+                program_end_time - program_start_time).total_seconds() / 60.0
     """)
     llines = yapf_test_helper.ParseAndUnwrap(unformatted_code)
     self.assertCodeEqual(expected_formatted_code, reformatter.Reformat(llines))
@@ -460,6 +462,19 @@ class TestsForPEP8Style(yapf_test_helper.YAPFTest):
                            reformatter.Reformat(llines))
     finally:
       style.SetGlobalStyle(style.CreatePEP8Style())
+
+  def testGeneratorInComparison(self):
+    """Keep the generator together when both operands need to wrap."""
+    code = ('assert tuple(path.name for path in sorted(output_directory.glob('
+            "'*.html'))) == ('a.html', 'b.html')\n")
+    expected = textwrap.dedent("""\
+        assert tuple(
+            path.name for path in sorted(output_directory.glob('*.html'))) == (
+                'a.html', 'b.html'
+            )
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(code)
+    self.assertCodeEqual(expected, reformatter.Reformat(llines))
 
   def testBitwiseOperandSplitting(self):
     unformatted_code = textwrap.dedent("""\

@@ -351,7 +351,7 @@ def _MatchBrackets(line):
 
 
 def _IdentifyElements(line):
-  """Record the innermost bracketed element of every token.
+  """Record the innermost bracketed element and iterable of every token.
 
   Only commas that belong to the brackets separate elements. The commas between
   lambda parameters or comprehension targets are part of an element.
@@ -360,7 +360,19 @@ def _IdentifyElements(line):
     line: (LogicalLine) A logical line.
   """
   elements = []
+  iterables = []
+  outer_tokens = {}
   for token in line.tokens:
+    if iterables:
+      token.iterable_start, end = iterables[-1]
+      if token.node is end:
+        iterables.pop()
+
+    end = pytree_utils.GetNodeAnnotation(
+        token.node, pytree_utils.Annotation.COMPREHENSION_ITERABLE_END)
+    if end is not None and end is not token.node:
+      iterables.append((token, end))
+
     if token.ClosesScope():
       elements.pop().last_token = token.previous_token
 
@@ -371,8 +383,18 @@ def _IdentifyElements(line):
           token.node.parent.parent is opening.node.parent):
         token.element.last_token = token.previous_token
         elements[-1] = object_state.Element(opening, token.next_token)
+    else:
+      outer_tokens[id(token.node)] = token
 
     if token.OpensScope():
+      # Operands outside of brackets cannot move to a new line, so that they
+      # share the penalty of their expression.
+      penalties = pytree_utils.GetNodeAnnotation(
+          token.node, pytree_utils.Annotation.CONTAINER_PENALTIES, default=())
+      token.container_penalties = [
+          (token if elements else outer_tokens[id(source)], amount)
+          for source, amount in penalties
+      ]
       elements.append(object_state.Element(token, token.next_token))
 
 

@@ -855,9 +855,9 @@ class BuganizerFixes(yapf_test_helper.YAPFTest):
 
   def testB37460004(self):
     code = textwrap.dedent("""\
-        assert all(s not in (_SENTINEL, None) for s in nested_schemas
-                  ), 'Nested schemas should never contain None/_SENTINEL'
-    """)
+        assert all(s not in (_SENTINEL, None) for s in
+                   nested_schemas), 'Nested schemas should never contain None/_SENTINEL'
+    """)  # noqa
     llines = yapf_test_helper.ParseAndUnwrap(code)
     self.assertCodeEqual(code, reformatter.Reformat(llines))
 
@@ -1288,9 +1288,10 @@ class BuganizerFixes(yapf_test_helper.YAPFTest):
         class _():
 
           def __repr__(self):
-            return '<session %s on %s>' % (self._id,
-                                           self._stub._stub.rpc_channel().target())  # pylint:disable=protected-access
-    """)  # noqa
+            return '<session %s on %s>' % (
+                self._id, self._stub._stub.rpc_channel().target()
+            )  # pylint:disable=protected-access
+    """)
     llines = yapf_test_helper.ParseAndUnwrap(code)
     self.assertCodeEqual(code, reformatter.Reformat(llines))
 
@@ -1642,24 +1643,26 @@ class BuganizerFixes(yapf_test_helper.YAPFTest):
   def testB28414371(self):
     code = textwrap.dedent("""\
         def _():
-          return ((m.fffff(
-              m.rrr('mmmmmmmmmmmmmmmm', 'ssssssssssssssssssssssssss'), ffffffffffffffff)
-                   | m.wwwwww(m.ddddd('1h'))
-                   | m.ggggggg(bbbbbbbbbbbbbbb)
-                   | m.ppppp(
-                       (1 - m.ffffffffffffffff(llllllllllllllllllllll * 1000000, m.vvv))
-                       * m.ddddddddddddddddd(m.vvv)),
-                   m.fffff(
-                       m.rrr('mmmmmmmmmmmmmmmm', 'sssssssssssssssssssssss'),
-                       dict(
-                           ffffffffffffffff, **{
-                               'mmmmmm:ssssss':
-                                   m.rrrrrrrrrrr('|'.join(iiiiiiiiiiiiii), iiiiii=True)
-                           }))
-                   | m.wwwwww(m.rrrr('1h'))
-                   | m.ggggggg(bbbbbbbbbbbbbbb))
-                  | m.jjjj()
-                  | m.ppppp(m.vvv[0] + m.vvv[1]))
+          return (
+              (m.fffff(
+                  m.rrr('mmmmmmmmmmmmmmmm', 'ssssssssssssssssssssssssss'),
+                  ffffffffffffffff)
+               | m.wwwwww(m.ddddd('1h'))
+               | m.ggggggg(bbbbbbbbbbbbbbb)
+               | m.ppppp(
+                   (1 - m.ffffffffffffffff(llllllllllllllllllllll * 1000000, m.vvv)) *
+                   m.ddddddddddddddddd(m.vvv)),
+               m.fffff(
+                   m.rrr('mmmmmmmmmmmmmmmm', 'sssssssssssssssssssssss'),
+                   dict(
+                       ffffffffffffffff, **{
+                           'mmmmmm:ssssss':
+                               m.rrrrrrrrrrr('|'.join(iiiiiiiiiiiiii), iiiiii=True)
+                       }))
+               | m.wwwwww(m.rrrr('1h'))
+               | m.ggggggg(bbbbbbbbbbbbbbb))
+              | m.jjjj()
+              | m.ppppp(m.vvv[0] + m.vvv[1]))
     """)  # noqa
     llines = yapf_test_helper.ParseAndUnwrap(code)
     self.assertCodeEqual(code, reformatter.Reformat(llines))
@@ -1668,16 +1671,17 @@ class BuganizerFixes(yapf_test_helper.YAPFTest):
     code = textwrap.dedent("""\
         def f():
           if True:
-            return ((m.fffff(
-                m.rrr('xxxxxxxxxxxxxxxx',
-                      'yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy'),
-                mmmmmmmm)
-                     | m.wwwwww(m.rrrr(self.tttttttttt, self.mmmmmmmmmmmmmmmmmmmmm))
-                     | m.ggggggg(self.gggggggg, m.sss()), m.fffff('aaaaaaaaaaaaaaaa')
-                     | m.wwwwww(m.ddddd(self.tttttttttt, self.mmmmmmmmmmmmmmmmmmmmm))
-                     | m.ggggggg(self.gggggggg))
-                    | m.jjjj()
-                    | m.ppppp(m.VAL[0] / m.VAL[1]))
+            return (
+                (m.fffff(
+                    m.rrr('xxxxxxxxxxxxxxxx',
+                          'yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy'),
+                    mmmmmmmm)
+                 | m.wwwwww(m.rrrr(self.tttttttttt, self.mmmmmmmmmmmmmmmmmmmmm))
+                 | m.ggggggg(self.gggggggg, m.sss()), m.fffff('aaaaaaaaaaaaaaaa')
+                 | m.wwwwww(m.ddddd(self.tttttttttt, self.mmmmmmmmmmmmmmmmmmmmm))
+                 | m.ggggggg(self.gggggggg))
+                | m.jjjj()
+                | m.ppppp(m.VAL[0] / m.VAL[1]))
     """)  # noqa
     llines = yapf_test_helper.ParseAndUnwrap(code)
     self.assertCodeEqual(code, reformatter.Reformat(llines))
