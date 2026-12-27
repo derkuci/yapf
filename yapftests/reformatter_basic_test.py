@@ -3201,6 +3201,9 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
     code = textwrap.dedent("""\
         values = [Point(10, 11), Point(20, 21), Point(30, 31), Point(40, 41), Point(50, 51)]
         values = [Point(10, y=1), Point(20, y=2), Point(30, y=3), Point(40, y=4), Point(50, y=5)]
+        key = lambda rgb: (rgb[2], rgb[1], rgb[0])
+        boxes = [Box([0, 0], size), Box([1, 1], size), Box([2, 2], size)]
+        line = '%s: %s' % (name, ' '.join([first, last]))
         colors = [
             ('warm', [red, orange, yellow]),  # autumn palette
         ]
@@ -3216,6 +3219,16 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
             Point(30, y=3), Point(40, y=4),
             Point(50, y=5)
         ]
+        key = lambda rgb: (rgb[2], rgb[1],
+                           rgb[0])
+        boxes = [
+            Box([0, 0], size),
+            Box([1, 1], size),
+            Box([2, 2], size)
+        ]
+        line = '%s: %s' % (
+            name, ' '.join([first, last])
+        )
         colors = [
             ('warm',
              [red, orange,

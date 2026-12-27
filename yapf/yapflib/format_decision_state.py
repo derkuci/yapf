@@ -619,8 +619,9 @@ class FormatDecisionState(object):
   def _AddTokenOnNewline(self, dry_run, must_split):
     """Adds a line break and necessary indentation.
 
-    Appends the next token to the state and updates information necessary for
-    indentation.
+    Use the container's deep alignment column as a lower bound for the
+    indentation penalty. A hard break that returns to a shallower column
+    is exempt.
 
     Arguments:
       dry_run: (bool) Don't commit whitespace changes to the FormatToken if
@@ -664,8 +665,9 @@ class FormatDecisionState(object):
       penalty += self.column
 
     for state in self.stack:
-      if state.has_deep_indentation and self.column >= state.indent:
-        penalty += _INDENTATION_PENALTY * self.column
+      if state.has_deep_indentation and (self.column >= state.indent or
+                                         must_split != SPLIT_HARD):
+        penalty += _INDENTATION_PENALTY * max(self.column, state.indent)
         break
 
     penalty += self._ExpressionSplitPenalty()
