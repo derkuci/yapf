@@ -48,7 +48,8 @@ class FormatDecisionState(object):
   The FormatDecisionState object is meant to be copied instead of referenced.
 
   Attributes:
-    first_indent: The indent of the first token.
+    first_indent: The indentation of the first line of the statement.
+    line_indent: The indentation of the current physical line.
     column: The number of used columns in the current line.
     line: The logical line we're currently processing.
     line_start: Token index where the current physical line began, moved past
@@ -79,6 +80,7 @@ class FormatDecisionState(object):
     """
     self.next_token = line.first
     self.column = first_indent
+    self.line_indent = first_indent
     self.line = line
     self.line_start = 0
     self.paren_level = 0
@@ -95,6 +97,7 @@ class FormatDecisionState(object):
     new = FormatDecisionState(self.line, self.first_indent)
     new.next_token = self.next_token
     new.column = self.column
+    new.line_indent = self.line_indent
     new.line = self.line
     new.line_start = self.line_start
     new.paren_level = self.paren_level
@@ -114,6 +117,7 @@ class FormatDecisionState(object):
     return (
         self.next_token == other.next_token and
         self.line_start == other.line_start and self.column == other.column and
+        self.line_indent == other.line_indent and
         self.paren_level == other.paren_level and
         self.line.depth == other.line.depth and
         self.lowest_level_on_line == other.lowest_level_on_line and
@@ -125,7 +129,7 @@ class FormatDecisionState(object):
   def Layout(self):
     """Return everything that decides which layouts can follow this state."""
     return (
-        self.next_token, self.line_start, self.column,
+        self.next_token, self.line_start, self.column, self.line_indent,
         self.lowest_level_on_line,
         tuple([state.Layout() for state in self.stack]), tuple(self.comp_stack),
         tuple(self.param_list_stack)
@@ -135,8 +139,9 @@ class FormatDecisionState(object):
     return not self == other
 
   def __hash__(self):
-    return hash((self.next_token, self.line_start, self.column,
-                 self.paren_level, self.line.depth, self.lowest_level_on_line))
+    return hash(
+        (self.next_token, self.line_start, self.column, self.line_indent,
+         self.paren_level, self.line.depth, self.lowest_level_on_line))
 
   def __repr__(self):
     return ('column::%d, next_token::%s, paren_level::%d, stack::[\n\t%s' %
@@ -561,6 +566,7 @@ class FormatDecisionState(object):
     if newline:
       penalty = self._AddTokenOnNewline(dry_run, must_split)
       self.line_start = self.next_token.index
+      self.line_indent = self.column
     else:
       self._AddTokenOnCurrentLine(dry_run)
 
@@ -657,11 +663,9 @@ class FormatDecisionState(object):
       # Every layout has this split, but not at the same column.
       penalty += self.column
 
-    # Every continuation line inside a deeply aligned container costs the same,
-    # so that splitting an element is no way around splitting between elements.
     for state in self.stack:
-      if state.has_deep_indentation:
-        penalty += _INDENTATION_PENALTY * state.indent
+      if state.has_deep_indentation and self.column >= state.indent:
+        penalty += _INDENTATION_PENALTY * self.column
         break
 
     penalty += self._ExpressionSplitPenalty()
@@ -1208,9 +1212,8 @@ class FormatDecisionState(object):
   def _HasDeepIndentation(self, opening):
     """Return whether aligning with the first element indents too deeply.
 
-    Count alignment as deep when it is closer to two extra indent levels
-    than to one. Breaking after the opener must also save more than one
-    level at the actual continuation column.
+    Breaking after the opener must save more than half the indentation
+    that the break would add relative to the line containing the opener.
     """
     if not (IsContainerOpening(opening.node) and
             HasContainerElements(opening.node)):
@@ -1224,11 +1227,9 @@ class FormatDecisionState(object):
       if (IsContainerOpening(previous.node) and
           indent + width > self.column_limit):
         return False
-    width = style.Get('INDENT_WIDTH')
-    continuation = self.first_indent + style.Get('CONTINUATION_INDENT_WIDTH')
     aligned = self._IndentWithContinuationAlignStyle(self.column)
-    return (aligned > continuation + width + width // 2 and
-            aligned > self._GetNewlineColumn() + width)
+    new_indent = self._GetNewlineColumn()
+    return 2 * (aligned - new_indent) > new_indent - self.line_indent
 
 
 _COMPOUND_STMTS = frozenset({

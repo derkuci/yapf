@@ -3077,10 +3077,14 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
         values = (Point(10, 20), Point(30, 40), Point(50, 60))
     """)
     expected = textwrap.dedent("""\
-        values = [Point(10, 20), Point(30, 40),
-                  Point(50, 60)]
-        values = (Point(10, 20), Point(30, 40),
-                  Point(50, 60))
+        values = [
+            Point(10, 20), Point(30, 40),
+            Point(50, 60)
+        ]
+        values = (
+            Point(10, 20), Point(30, 40),
+            Point(50, 60)
+        )
     """)
     for split_first in (False, True):
       config['SPLIT_BEFORE_FIRST_ARGUMENT'] = split_first
@@ -3107,6 +3111,7 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
         a_long_name = ('a_first', 'b_second', 'c_third', 'd4')
         a_long_name = {'a_first', 'b_second', 'c_third', 'd4'}
         a_long_name = {'a': 'first', 'b': 'second', 'c': 'third'}
+        convert(image, names=[red, orange, yellow, green, blue])
         convert(image, attributes={'height': 600, 'width': 800, 'color': 'red'})
         names = frozenset(['a_first', 'b_second', 'c_third'])
         names = frozenset({'a_first', 'b_second', 'c_third'})
@@ -3144,6 +3149,11 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
             'a': 'first', 'b': 'second',
             'c': 'third'
         }
+        convert(image,
+                names=[
+                    red, orange, yellow, green,
+                    blue
+                ])
         convert(image,
                 attributes={
                     'height': 600, 'width': 800,
@@ -3196,16 +3206,16 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
         ]
     """)  # noqa
     expected = textwrap.dedent("""\
-        values = [Point(10, 11),
-                  Point(20, 21),
-                  Point(30, 31),
-                  Point(40, 41),
-                  Point(50, 51)]
-        values = [Point(10, y=1),
-                  Point(20, y=2),
-                  Point(30, y=3),
-                  Point(40, y=4),
-                  Point(50, y=5)]
+        values = [
+            Point(10, 11), Point(20, 21),
+            Point(30, 31), Point(40, 41),
+            Point(50, 51)
+        ]
+        values = [
+            Point(10, y=1), Point(20, y=2),
+            Point(30, y=3), Point(40, y=4),
+            Point(50, y=5)
+        ]
         colors = [
             ('warm',
              [red, orange,
@@ -3248,12 +3258,18 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
         values = {first, lookup(item), second, third, fourth, fifth, sixth}
     """)
     expected = textwrap.dedent("""\
-        values = [first, lookup(item), second,
-                  third, fourth, fifth, sixth]
-        values = (first, lookup(item), second,
-                  third, fourth, fifth, sixth)
-        values = {first, lookup(item), second,
-                  third, fourth, fifth, sixth}
+        values = [
+            first, lookup(item), second, third,
+            fourth, fifth, sixth
+        ]
+        values = (
+            first, lookup(item), second, third,
+            fourth, fifth, sixth
+        )
+        values = {
+            first, lookup(item), second, third,
+            fourth, fifth, sixth
+        }
     """)
     llines = yapf_test_helper.ParseAndUnwrap(code)
     self.assertCodeEqual(expected, reformatter.Reformat(llines))
@@ -3419,7 +3435,7 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
     self.assertCodeEqual(expected, reformatter.Reformat(llines))
 
   def testNestedContainersWrapAlike(self):
-    """Move a nested container to its own line for every kind of bracket."""
+    """Keep nested containers intact alongside elements that fit."""
     self.addCleanup(style.SetGlobalStyle, style.CreateYapfStyle())
     config = style.CreateGoogleStyle()
     config['COLUMN_LIMIT'] = 32
@@ -3430,21 +3446,21 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
         table = [name, {alpha, beta, gamma}, last, {delta, epsilon, zeta}, end]
     """)
     expected = textwrap.dedent("""\
-        table = [name,
-                 [alpha, beta, gamma],
-                 last,
-                 [delta, epsilon, zeta],
-                 end]
-        table = [name,
-                 (alpha, beta, gamma),
-                 last,
-                 (delta, epsilon, zeta),
-                 end]
-        table = [name,
-                 {alpha, beta, gamma},
-                 last,
-                 {delta, epsilon, zeta},
-                 end]
+        table = [
+            name, [alpha, beta, gamma],
+            last,
+            [delta, epsilon, zeta], end
+        ]
+        table = [
+            name, (alpha, beta, gamma),
+            last,
+            (delta, epsilon, zeta), end
+        ]
+        table = [
+            name, {alpha, beta, gamma},
+            last,
+            {delta, epsilon, zeta}, end
+        ]
     """)
     llines = yapf_test_helper.ParseAndUnwrap(code)
     self.assertCodeEqual(expected, reformatter.Reformat(llines))
@@ -3595,17 +3611,23 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
         values = [first, "%s:%s" % (host, port), last]
         values = (first, "%s:%s" % (host, port), last)
         values = {first, "%s" % value, second, third, fourth, fifth}
-        values = [first, "%s:%s" % (host, ports), last]
+        values = [first_value, "%s:%s" % (host, ports), last]
     """)
     expected = textwrap.dedent("""\
-        values = [first, "%s:%s" % (host, port),
-                  last]
-        values = (first, "%s:%s" % (host, port),
-                  last)
-        values = {first, "%s" % value, second,
-                  third, fourth, fifth}
-        values = [first,
-                  "%s:%s" % (host, ports), last]
+        values = [
+            first, "%s:%s" % (host, port), last
+        ]
+        values = (
+            first, "%s:%s" % (host, port), last
+        )
+        values = {
+            first, "%s" % value, second, third,
+            fourth, fifth
+        }
+        values = [
+            first_value,
+            "%s:%s" % (host, ports), last
+        ]
     """)
     llines = yapf_test_helper.ParseAndUnwrap(code)
     self.assertCodeEqual(expected, reformatter.Reformat(llines))
