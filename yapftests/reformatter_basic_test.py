@@ -3099,6 +3099,10 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
         opts = ['a_first', 'b_second', 'c_third', 'd4']
         opts = {'a_first', 'b_second', 'c_third', 'd4'}
         opts = {'a': 'first', 'b': 'second', 'c': 'third'}
+        palette = [red, orange, yellow, green, blue]
+        palette = (red, orange, yellow, green, blue, indigo, violet, black, tan)
+        if tone in (red, orange, yellow, green, blue):
+            pass
         a_long_name = ['a_first', 'b_second', 'c_third', 'd4']
         a_long_name = ('a_first', 'b_second', 'c_third', 'd4')
         a_long_name = {'a_first', 'b_second', 'c_third', 'd4'}
@@ -3114,6 +3118,16 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
                 'c_third', 'd4'}
         opts = {'a': 'first', 'b': 'second',
                 'c': 'third'}
+        palette = [
+            red, orange, yellow, green, blue
+        ]
+        palette = (
+            red, orange, yellow, green, blue,
+            indigo, violet, black, tan
+        )
+        if tone in (red, orange, yellow, green,
+                    blue):
+            pass
         a_long_name = [
             'a_first', 'b_second', 'c_third',
             'd4'

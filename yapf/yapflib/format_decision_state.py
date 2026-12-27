@@ -124,10 +124,12 @@ class FormatDecisionState(object):
 
   def Layout(self):
     """Return everything that decides which layouts can follow this state."""
-    return (self.next_token, self.line_start, self.column,
-            self.lowest_level_on_line,
-            tuple([state.Layout() for state in self.stack]),
-            tuple(self.comp_stack), tuple(self.param_list_stack))
+    return (
+        self.next_token, self.line_start, self.column,
+        self.lowest_level_on_line,
+        tuple([state.Layout() for state in self.stack]), tuple(self.comp_stack),
+        tuple(self.param_list_stack)
+    )
 
   def __ne__(self, other):
     return not self == other
@@ -1204,7 +1206,12 @@ class FormatDecisionState(object):
             self.stack[-1].indent) <= self.column_limit
 
   def _HasDeepIndentation(self, opening):
-    """Return whether aligning with the first element indents too deeply."""
+    """Return whether aligning with the first element indents too deeply.
+
+    Count alignment as deep when it is closer to two extra indent levels
+    than to one. Breaking after the opener must also save more than one
+    level at the actual continuation column.
+    """
     if not (IsContainerOpening(opening.node) and
             HasContainerElements(opening.node)):
       return False
@@ -1219,7 +1226,9 @@ class FormatDecisionState(object):
         return False
     width = style.Get('INDENT_WIDTH')
     continuation = self.first_indent + style.Get('CONTINUATION_INDENT_WIDTH')
-    return self.column > max(continuation + 2 * width, indent + width)
+    aligned = self._IndentWithContinuationAlignStyle(self.column)
+    return (aligned > continuation + width + width // 2 and
+            aligned > self._GetNewlineColumn() + width)
 
 
 _COMPOUND_STMTS = frozenset({
@@ -1413,5 +1422,7 @@ class _ParenState(object):
 
   def Layout(self):
     """Return the attributes that affect the layout and not only the penalty."""
-    return (self.indent, self.last_space, self.closing_scope_indent,
-            self.split_before_closing_bracket, self.has_deep_indentation)
+    return (
+        self.indent, self.last_space, self.closing_scope_indent,
+        self.split_before_closing_bracket, self.has_deep_indentation
+    )
