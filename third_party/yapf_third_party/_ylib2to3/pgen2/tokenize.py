@@ -416,13 +416,15 @@ def generate_tokens(readline):
       endmatch = endprog.match(line)
       if endmatch:
         pos = end = endmatch.end(0)
-        yield (STRING, contstr + line[:end], strstart, (lnum, end),
-               contline + line)
+        yield (
+            STRING, contstr + line[:end], strstart, (lnum, end), contline + line
+        )
         contstr, needcont = '', 0
         contline = None
       elif needcont and line[-2:] != '\\\n' and line[-3:] != '\\\r\n':
-        yield (ERRORTOKEN, contstr + line, strstart, (lnum, len(line)),
-               contline)
+        yield (
+            ERRORTOKEN, contstr + line, strstart, (lnum, len(line)), contline
+        )
         contstr = ''
         contline = None
         continue
@@ -456,12 +458,16 @@ def generate_tokens(readline):
         if line[pos] == '#':
           comment_token = line[pos:].rstrip('\r\n')
           nl_pos = pos + len(comment_token)
-          yield (COMMENT, comment_token, (lnum, pos),
-                 (lnum, pos + len(comment_token)), line)
+          yield (
+              COMMENT, comment_token, (lnum, pos),
+              (lnum, pos + len(comment_token)), line
+          )
           yield (NL, line[nl_pos:], (lnum, nl_pos), (lnum, len(line)), line)
         else:
-          yield ((NL, COMMENT)[line[pos] == '#'], line[pos:], (lnum, pos),
-                 (lnum, len(line)), line)
+          yield (
+              (NL, COMMENT)[line[pos] == '#'], line[pos:], (lnum, pos),
+              (lnum, len(line)), line
+          )
         continue
 
       if column > indents[-1]:  # count indents or dedents
@@ -551,8 +557,9 @@ def generate_tokens(readline):
         elif initial.isidentifier():  # ordinary name
           if token in ('async', 'await'):
             if async_def:
-              yield (ASYNC if token == 'async' else AWAIT, token, spos, epos,
-                     line)
+              yield (
+                  ASYNC if token == 'async' else AWAIT, token, spos, epos, line
+              )
               continue
 
           tok = (NAME, token, spos, epos, line)
