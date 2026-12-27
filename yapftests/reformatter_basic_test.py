@@ -3177,6 +3177,9 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
     code = textwrap.dedent("""\
         values = [Point(10, 11), Point(20, 21), Point(30, 31), Point(40, 41), Point(50, 51)]
         values = [Point(10, y=1), Point(20, y=2), Point(30, y=3), Point(40, y=4), Point(50, y=5)]
+        colors = [
+            ('warm', [red, orange, yellow]),  # autumn palette
+        ]
     """)  # noqa
     expected = textwrap.dedent("""\
         values = [Point(10, 11),
@@ -3189,6 +3192,11 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
                   Point(30, y=3),
                   Point(40, y=4),
                   Point(50, y=5)]
+        colors = [
+            ('warm',
+             [red, orange,
+              yellow]),  # autumn palette
+        ]
     """)
     llines = yapf_test_helper.ParseAndUnwrap(code)
     self.assertCodeEqual(expected, reformatter.Reformat(llines))
@@ -3250,6 +3258,7 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
         draw(center_x - dx, center_y - dy, radius, color)
         draw(center, radius, **({'color': red} if night else {}))
         draw(center.x for center in find(shapes, index))
+        shapes.append((x, y, width, height, str(label)))
         class Point(pair('x', 'y'), Shape, Comparable): pass
     """)
     expected = textwrap.dedent("""\
@@ -3270,6 +3279,8 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
             } if night else {}))
         draw(center.x
              for center in find(shapes, index))
+        shapes.append(
+            (x, y, width, height, str(label)))
 
 
         class Point(pair('x', 'y'), Shape,

@@ -257,8 +257,7 @@ def _CanPlaceOnSingleLine(line):
   indent_amt = style.Get('INDENT_WIDTH') * line.depth
   last = line.last
   last_index = -1
-  if (last.is_pylint_comment or last.is_pytype_comment or
-      last.is_copybara_comment):
+  if last.is_exempt_from_column_limit:
     last = last.previous_token
     last_index = -2
   if last is None:
@@ -367,8 +366,8 @@ def _AlignTrailingComments(final_lines):
 
               for comment_line_index, comment_line in enumerate(
                   line_tok.value.split('\n')):
-                line_content.append('{}{}'.format(whitespace,
-                                                  comment_line.strip()))
+                line_content.append(
+                    '{}{}'.format(whitespace, comment_line.strip()))
 
                 if comment_line_index == 0:
                   whitespace = ' ' * (aligned_col - 1)

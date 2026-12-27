@@ -734,9 +734,8 @@ class FormatDecisionState(object):
 
     # Calculate the penalty for overflowing the column limit.
     penalty = 0
-    if (not current.is_pylint_comment and not current.is_pytype_comment and
-        not current.is_copybara_comment and self.column > self.column_limit):
-      excess_characters = self.column - self.column_limit
+    excess_characters = self.column - self.column_limit
+    if excess_characters > 0 and not current.is_exempt_from_column_limit:
       penalty += style.Get('SPLIT_PENALTY_EXCESS_CHARACTER') * excess_characters
 
     if is_multiline_string:
@@ -1070,6 +1069,9 @@ class FormatDecisionState(object):
   def _ElementFitsOnNewline(self, element, level):
     """Return whether the element fits on its own line.
 
+    Moving the first element starts a continuation instead of aligning it
+    with its original position. Include any comment that must move with it.
+
     Arguments:
       element: (Element) The element to place on a continuation line.
       level: (int) The index in the stack of the brackets around the element.
@@ -1079,8 +1081,17 @@ class FormatDecisionState(object):
     if last.total_must_breaks > first.total_must_breaks:
       return False
     end = self._LastAdjacentToken(last, level)
+    tail = end.next_token
+    if (tail and tail.is_comment and not tail.can_break_before and
+        not tail.is_exempt_from_column_limit):
+      end = tail
     width = end.total_length - first.total_length + len(first.value)
-    return self.stack[level].indent + width <= self.column_limit
+    indent = self.stack[level].indent
+    if first is element.opening_bracket.next_token:
+      parent = self.stack[level - 1]
+      indent = parent.last_space + style.Get('CONTINUATION_INDENT_WIDTH')
+    indent = self._IndentWithContinuationAlignStyle(indent)
+    return indent + width <= self.column_limit
 
   def _FitsOnLine(self, start, end):
     """Determines if line between start and end can fit on the current line."""

@@ -342,3 +342,9 @@ class FormatToken(object):
   def is_copybara_comment(self):
     return self.is_comment and re.match(
         r'#.*\bcopybara:\s*(strip|insert|replace)', self.value)
+
+  @property
+  def is_exempt_from_column_limit(self) -> bool:
+    """Return whether this comment is ignored when measuring line width."""
+    return bool(self.is_pylint_comment or self.is_pytype_comment or
+                self.is_copybara_comment)

@@ -29,8 +29,8 @@ from yapftests import yapf_test_helper
 class LogicalLineBasicTest(yapf_test_helper.YAPFTest):
 
   def testConstruction(self):
-    toks = _MakeFormatTokenList([(token.DOT, '.', 'DOT'),
-                                 (token.VBAR, '|', 'VBAR')])
+    toks = _MakeFormatTokenList(
+        [(token.DOT, '.', 'DOT'), (token.VBAR, '|', 'VBAR')])
     lline = logical_line.LogicalLine(20, toks)
     self.assertEqual(20, lline.depth)
     self.assertEqual(['DOT', 'VBAR'], [tok.name for tok in lline.tokens])
