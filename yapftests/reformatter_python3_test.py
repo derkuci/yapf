@@ -564,6 +564,25 @@ class TestsForPython3Code(yapf_test_helper.YAPFTest):
     llines = yapf_test_helper.ParseAndUnwrap(unformatted_code)
     self.assertCodeEqual(expected_formatted_code, reformatter.Reformat(llines))
 
+  def testNoSplitAfterStars(self):
+    self.addCleanup(style.SetGlobalStyle, style.CreatePEP8Style())
+    config = style.CreatePEP8Style()
+    config['COLUMN_LIMIT'] = 40
+    style.SetGlobalStyle(config)
+    unformatted_code = textwrap.dedent("""\
+        type Array[*Elements] = FirstArray | SecondArray
+        connection = connect(**default_options_for_all_connections)
+    """)
+    expected_formatted_code = textwrap.dedent("""\
+        type Array[
+            *Elements] = FirstArray | SecondArray
+        connection = connect(
+            **default_options_for_all_connections
+        )
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(unformatted_code)
+    self.assertCodeEqual(expected_formatted_code, reformatter.Reformat(llines))
+
   def testSplitCommaTerminatedArguments(self):
     self.addCleanup(style.SetGlobalStyle, style.CreatePEP8Style())
     config = style.CreatePEP8Style()

@@ -611,6 +611,10 @@ def _SplitPenalty(prev_token, cur_token):
   cval = cur_token.value
   if pval == 'not':
     return split_penalty.UNBREAKABLE
+  if (subtypes.VARARGS_STAR in prev_token.subtypes or
+      subtypes.KWARGS_STAR_STAR in prev_token.subtypes):
+    # Don't split after a varargs * or kwargs **.
+    return split_penalty.UNBREAKABLE
 
   if cur_token.node_split_penalty > 0:
     return cur_token.node_split_penalty
@@ -653,10 +657,6 @@ def _SplitPenalty(prev_token, cur_token):
     return 0
   if pval == '**' or cval == '**':
     return split_penalty.STRONGLY_CONNECTED
-  if (subtypes.VARARGS_STAR in prev_token.subtypes or
-      subtypes.KWARGS_STAR_STAR in prev_token.subtypes):
-    # Don't split after a varargs * or kwargs **.
-    return split_penalty.UNBREAKABLE
   if prev_token.OpensScope() and cval not in '([{':
     if (prev_token.container_penalties and
         prev_token.node.parent.type == python_symbols.trailer):

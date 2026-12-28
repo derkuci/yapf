@@ -29,6 +29,7 @@
   import no longer has an effect.
 - Accept any expression after a star in a subscript, as in `a[*b or c]`.
 - Accept a star on the right of an augmented assignment, as in `x += *a, b`.
+- Do not split between `**` and the name after it, as in `f(**kwargs)`.
 - Do not hang when a line with only a backslash follows a comment.
 - Do not use a cached grammar of another build with the same version.
 
