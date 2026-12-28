@@ -199,6 +199,27 @@ class TestsForPEP8Style(yapf_test_helper.YAPFTest):
     llines = yapf_test_helper.ParseAndUnwrap(unformatted_code)
     self.assertCodeEqual(expected_formatted_code, reformatter.Reformat(llines))
 
+  def testHangingIndentCollisionOfBrackets(self):
+    unformatted_code = textwrap.dedent("""\
+        for name, value in [('first', 1, 'description'), ('second', 2, 'description'), ('third', 3, '')]:
+            pass
+        for shape, points in zip(map(create_shape, shape_names), [[first_point, second_point, third_point, fourth_point]]):
+            pass
+    """)  # noqa
+    expected_formatted_code = textwrap.dedent("""\
+        for name, value in [
+                ('first', 1, 'description'), ('second', 2, 'description'),
+                ('third', 3, '')
+        ]:
+            pass
+        for shape, points in zip(
+                map(create_shape, shape_names),
+                [[first_point, second_point, third_point, fourth_point]]):
+            pass
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(unformatted_code)
+    self.assertCodeEqual(expected_formatted_code, reformatter.Reformat(llines))
+
   def testHangingIndentCollision(self):
     unformatted_code = textwrap.dedent("""\
         if (aaaaaaaaaaaaaa + bbbbbbbbbbbbbbbb == ccccccccccccccccc and xxxxxxxxxxxxx or yyyyyyyyyyyyyyyyy):

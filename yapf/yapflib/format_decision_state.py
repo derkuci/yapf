@@ -481,9 +481,7 @@ class FormatDecisionState(object):
     if (previous.value == '(' and current.is_name and pprevious and
         pprevious.is_name and
         (style.Get('SPLIT_BEFORE_EXPRESSION_AFTER_OPENING_PAREN') or
-         _StartsComprehension(current) or
-         NodeName(previous.node.parent) == 'classdef' and
-         not self._FitsOnLine(current, element.last_token)) and
+         _StartsComprehension(current)) and
         not self._FitsOnLine(previous, previous.matching_bracket) and
         _IsFunctionCallWithArguments(current)):
       return SPLIT_HARD
@@ -959,8 +957,8 @@ class FormatDecisionState(object):
     cont_aligned_indent = self._IndentWithContinuationAlignStyle(
         top_of_stack.indent)
 
-    if current.OpensScope():
-      return cont_aligned_indent if self.paren_level else self.first_indent
+    if current.OpensScope() and not self.paren_level:
+      return self.first_indent
 
     if current.ClosesScope():
       if (previous.OpensScope() or

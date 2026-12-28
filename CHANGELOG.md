@@ -17,6 +17,8 @@
   for argument lists apply.
 - Write the star of an exception group next to `except`, as in `except* A:`.
 ### Fixed
+- Indent all elements in the header of a compound statement alike. Those starting
+  with a bracket could line up with the body of the statement.
 - Accept `match` and `case` as names wherever they are not keywords, and parse
   files with many `match` statements quickly.
 - Do not add a blank line after a string with a backslash continuation, and leave

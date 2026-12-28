@@ -3385,11 +3385,18 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
     style.SetGlobalStyle(config)
     code = textwrap.dedent("""\
         class SubclassTable(BaseTable[Key, Value]): pass
+        class Row(namedtuple('Row', ['key', 'value', 'time'])): pass
         class Table(Mixin, Base[Key, Value], metaclass=Meta): pass
     """)
     expected = textwrap.dedent("""\
         class SubclassTable(
                 BaseTable[Key, Value]):
+            pass
+
+
+        class Row(namedtuple(
+                'Row',
+                ['key', 'value', 'time'])):
             pass
 
 
@@ -3406,6 +3413,13 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
     expected = textwrap.dedent("""\
         class SubclassTable(
                 BaseTable[Key, Value]):
+            pass
+
+
+        class Row(
+                namedtuple(
+                    'Row',
+                    ['key', 'value', 'time'])):
             pass
 
 
