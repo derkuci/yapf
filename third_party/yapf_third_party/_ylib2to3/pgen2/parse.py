@@ -316,7 +316,9 @@ class Parser(object):
     """Turn a token into a label.  (Internal)
 
         Depending on whether the value is a soft-keyword or not,
-        this function may return multiple labels to choose from."""
+        this function may return multiple labels to choose from. This only
+        happens at the start of a statement, and the lookahead that chooses
+        between them never reaches another statement."""
     if type == token.NAME:
       # Keep a listing of all used names
       self.used_names.add(value)
@@ -325,15 +327,29 @@ class Parser(object):
         return [self.grammar.keywords[value]]
       elif value in self.grammar.soft_keywords:
         assert type in self.grammar.tokens
-        return [
+        ilabels = [
             self.grammar.soft_keywords[value],
             self.grammar.tokens[type],
         ]
+        accepted = [ilabel for ilabel in ilabels if self.accepts(ilabel)]
+        return accepted or ilabels[1:]
 
     ilabel = self.grammar.tokens.get(type)
     if ilabel is None:
       raise ParseError('bad token', type, value, context)
     return [ilabel]
+
+  def accepts(self, ilabel: int) -> bool:
+    """Return whether the grammar allows this label next.  (Internal)"""
+    for (states, _), state, _ in reversed(self.stack):
+      arcs = states[state]
+      for i, _ in arcs:
+        t = self.grammar.labels[i][0]
+        if i == ilabel or t >= 256 and ilabel in self.grammar.dfas[t][1]:
+          return True
+      if (0, state) not in arcs:
+        return False
+    return False
 
   def shift(self, type: int, value: Text, newstate: int,
             context: Context) -> None:

@@ -14,6 +14,7 @@ __author__ = 'Guido van Rossum <guido@python.org>'
 
 __all__ = ['Driver', 'load_grammar']
 
+import hashlib
 import io
 import logging
 import os
@@ -86,8 +87,12 @@ class TokenProxy:
   def __next__(self) -> Any:
     # If the current position is already compromised (looked up)
     # return the eaten token, if not just go further on the given
-    # token producer.
-    for release_range in self._release_ranges:
+    # token producer. The current position only moves forward, so
+    # that ranges before it are no longer needed.
+    ranges = self._release_ranges
+    while ranges and ranges[0].end <= self._counter:
+      ranges.pop(0)
+    for release_range in ranges:
       assert release_range.end is not None
 
       start, end = release_range.start, release_range.end
@@ -187,15 +192,18 @@ class Driver(object):
     return self.parse_tokens(tokens, debug)
 
 
-def _generate_pickle_name(gt):
-  # type:(str) -> str
+def _generate_pickle_name(gt, grammar_text):
+  # type:(str, str) -> str
   """Get the filepath to write a pickle file to
-  given the path of a grammar textfile.
+  given the path and the contents of a grammar textfile.
 
-  The returned filepath should be in a user-specific cache directory.
+  The returned filepath should be in a user-specific cache directory. It depends
+  on the contents, because installations of the same YAPF version may have
+  different grammars.
 
   Args:
       gt (str): path to grammar text file
+      grammar_text (str): contents of the grammar text file
 
   Returns:
       str: path to pickle file
@@ -207,35 +215,26 @@ def _generate_pickle_name(gt):
     tail = ''
   cache_dir = user_cache_dir(
       appname='YAPF', appauthor='Google', version=yapf_version)
-  return cache_dir + os.sep + head + tail + '-py' + '.'.join(
+  digest = hashlib.sha256(grammar_text.encode('utf-8')).hexdigest()[:16]
+  return cache_dir + os.sep + head + tail + '-' + digest + '-py' + '.'.join(
       map(str, sys.version_info)) + '.pickle'
 
 
-def load_grammar(gt='Grammar.txt',
-                 gp=None,
-                 save=True,
-                 force=False,
-                 logger=None):
-  # type:(str, str | None, bool, bool, logging.Logger | None) -> grammar.Grammar
+def load_grammar(gt='Grammar.txt', gp=None, save=True, force=False):
+  # type:(str, str | None, bool, bool) -> grammar.Grammar
   """Load the grammar (maybe from a pickle)."""
-  if logger is None:
-    logger = logging.getLogger()
-  gp = _generate_pickle_name(gt) if gp is None else gp
-  grammar_text = gt
-  try:
-    newer = _newer(gp, gt)
-  except OSError as err:
-    logger.debug('OSError, could not check if newer: %s', err.args)
-    newer = True
-  if not os.path.exists(gt):
+  if os.path.exists(gt):
+    grammar_text = Path(gt).read_text(encoding='utf-8')
+  else:
     # Assume package data
     gt_basename = os.path.basename(gt)
     pd = pkgutil.get_data('yapf_third_party._ylib2to3', gt_basename)
     if pd is None:
       raise RuntimeError('Failed to load grammer %s from package' % gt_basename)
-    grammar_text = io.StringIO(pd.decode(encoding='utf-8'))
-  if force or not newer:
-    g = pgen.generate_grammar(grammar_text)
+    grammar_text = pd.decode(encoding='utf-8')
+  gp = _generate_pickle_name(gt, grammar_text) if gp is None else gp
+  if force or not os.path.exists(gp):
+    g = pgen.generate_grammar(io.StringIO(grammar_text))
     if save:
       try:
         Path(gp).parent.mkdir(parents=True, exist_ok=True)
@@ -246,35 +245,6 @@ def load_grammar(gt='Grammar.txt',
   else:
     g = grammar.Grammar()
     g.load(gp)
-  return g
-
-
-def _newer(a, b):
-  """Inquire whether file a was written since file b."""
-  if not os.path.exists(a):
-    return False
-  if not os.path.exists(b):
-    return True
-  return os.path.getmtime(a) >= os.path.getmtime(b)
-
-
-def load_packaged_grammar(package, grammar_source):
-  """Normally, loads a pickled grammar by doing
-        pkgutil.get_data(package, pickled_grammar)
-    where *pickled_grammar* is computed from *grammar_source* by adding the
-    Python version and using a ``.pickle`` extension.
-
-    However, if *grammar_source* is an extant file, load_grammar(grammar_source)
-    is called instead. This facilitates using a packaged grammar file when needed
-    but preserves load_grammar's automatic regeneration behavior when possible.
-
-    """  # noqa: E501
-  if os.path.isfile(grammar_source):
-    return load_grammar(grammar_source)
-  pickled_name = _generate_pickle_name(os.path.basename(grammar_source))
-  data = pkgutil.get_data(package, pickled_name)
-  g = grammar.Grammar()
-  g.loads(data)
   return g
 
 

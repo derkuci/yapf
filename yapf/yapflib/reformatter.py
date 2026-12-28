@@ -130,15 +130,10 @@ def _RetainRequiredVerticalSpacingBetweenTokens(cur_tok, prev_tok, lines):
   if prev_tok is None:
     return
 
-  if prev_tok.is_string:
-    prev_lineno = prev_tok.lineno + prev_tok.value.count('\n')
-  elif prev_tok.is_pseudo:
-    if not prev_tok.previous_token.is_multiline_string:
-      prev_lineno = prev_tok.previous_token.lineno
-    else:
-      prev_lineno = prev_tok.lineno
+  if prev_tok.is_pseudo:
+    prev_lineno = prev_tok.previous_token.end_lineno
   else:
-    prev_lineno = prev_tok.lineno
+    prev_lineno = prev_tok.end_lineno
 
   if cur_tok.is_comment:
     cur_lineno = cur_tok.lineno - cur_tok.value.count('\n')
@@ -167,7 +162,7 @@ def _RetainVerticalSpacingBeforeComments(line):
   prev_token = None
   for tok in line.tokens:
     if tok.is_comment and prev_token:
-      if tok.lineno - tok.value.count('\n') - prev_token.lineno > 1:
+      if tok.lineno - tok.value.count('\n') - prev_token.end_lineno > 1:
         tok.AdjustNewlinesBefore(ONE_BLANK_LINE)
 
     prev_token = tok
@@ -187,15 +182,11 @@ def _EmitLineUnformatted(state):
   """
   while state.next_token:
     previous_token = state.next_token.previous_token
-    previous_lineno = previous_token.lineno
-
-    if previous_token.is_multiline_string or previous_token.is_string:
-      previous_lineno += previous_token.value.count('\n')
 
     if previous_token.is_continuation:
       newline = False
     else:
-      newline = state.next_token.lineno > previous_lineno
+      newline = state.next_token.lineno > previous_token.end_lineno
 
     state.AddTokenToState(newline=newline, dry_run=False)
 
@@ -246,13 +237,8 @@ def _CanPlaceOnSingleLine(line):
   Returns:
     True if the line can or should be added to a single line. False otherwise.
   """
-  token_types = [x.type for x in line.tokens]
-  if (style.Get('SPLIT_ARGUMENTS_WHEN_COMMA_TERMINATED') and any(
-      token_types[token_index - 1] == token.COMMA
-      for token_index, token_type in enumerate(token_types[1:], start=1)
-      if token_type == token.RPAR)):
-    return False
-  if (style.Get('FORCE_MULTILINE_DICT') and token.LBRACE in token_types):
+  if (style.Get('FORCE_MULTILINE_DICT') and
+      any(tok.type == token.LBRACE for tok in line.tokens)):
     return False
   indent_amt = style.Get('INDENT_WIDTH') * line.depth
   last = line.last
@@ -788,7 +774,9 @@ def _CalculateNumberOfNewlines(first_token, indent_depth, prev_line,
     return NO_BLANK_LINES
 
   if first_token.is_name and not indent_depth:
-    if prev_line.first.value in {'from', 'import'}:
+    if prev_line.first.is_keyword and prev_line.first.value in {
+        'from', 'import', 'lazy'
+    }:
       # Support custom number of blank lines between top-level imports and
       # variable definitions.
       return 1 + style.Get(
@@ -805,8 +793,7 @@ def _CalculateNumberOfNewlines(first_token, indent_depth, prev_line,
         _IsClassOrDef(first_token)):
       first_token.newlines = None
       return NO_BLANK_LINES
-    if _NoBlankLinesBeforeCurrentToken(prev_last_token.value, first_token,
-                                       prev_last_token):
+    if _NoBlankLinesBeforeCurrentToken(first_token, prev_last_token):
       return NO_BLANK_LINES
     else:
       return ONE_BLANK_LINE
@@ -820,8 +807,7 @@ def _CalculateNumberOfNewlines(first_token, indent_depth, prev_line,
       if (not prev_line.disable and prev_last_token.is_comment and
           not is_inline_comment):
         # This token follows a non-inline comment.
-        if _NoBlankLinesBeforeCurrentToken(prev_last_token.value, first_token,
-                                           prev_last_token):
+        if _NoBlankLinesBeforeCurrentToken(first_token, prev_last_token):
           # Assume that the comment is "attached" to the current line.
           # Therefore, we want two blank lines before the comment.
           index = len(final_lines) - 1
@@ -850,11 +836,7 @@ def _CalculateNumberOfNewlines(first_token, indent_depth, prev_line,
   else:
     first_token_lineno = first_token.lineno
 
-  prev_last_token_lineno = prev_last_token.lineno
-  if prev_last_token.is_multiline_string:
-    prev_last_token_lineno += prev_last_token.value.count('\n')
-
-  if first_token_lineno - prev_last_token_lineno > 1:
+  if first_token_lineno - prev_last_token.end_lineno > 1:
     return ONE_BLANK_LINE
 
   return NO_BLANK_LINES
@@ -895,7 +877,7 @@ def _SingleOrMergedLines(lines):
       next_line = lines[index + 1]
       for tok in next_line.tokens:
         lines[index].AppendToken(tok)
-      if (len(next_line.tokens) == 1 and next_line.first.is_multiline_string):
+      if len(next_line.tokens) == 1 and next_line.first.is_triple_quoted_string:
         # This may be a multiline shebang. In that case, we want to retain the
         # formatting. Otherwise, it could mess up the shell script's syntax.
         lines[index].disable = True
@@ -908,18 +890,10 @@ def _SingleOrMergedLines(lines):
       last_was_merged = False
 
 
-def _NoBlankLinesBeforeCurrentToken(text, cur_token, prev_token):
+def _NoBlankLinesBeforeCurrentToken(cur_token, prev_token):
   """Determine if there are no blank lines before the current token.
 
-  The previous token is a docstring or comment. The prev_token_lineno is the
-  start of the text of that token. Counting the number of newlines in its text
-  gives us the extent and thus where the line number of the end of the
-  docstring or comment. After that, we just compare it to the current token's
-  line number to see if there are blank lines between them.
-
   Arguments:
-    text: (unicode) The text of the docstring or comment before the current
-      token.
     cur_token: (format_token.FormatToken) The current token in the logical line.
     prev_token: (format_token.FormatToken) The previous token in the logical
       line.
@@ -930,5 +904,4 @@ def _NoBlankLinesBeforeCurrentToken(text, cur_token, prev_token):
   cur_token_lineno = cur_token.lineno
   if cur_token.is_comment:
     cur_token_lineno -= cur_token.value.count('\n')
-  num_newlines = text.count('\n') if not prev_token.is_comment else 0
-  return prev_token.lineno + num_newlines == cur_token_lineno - 1
+  return prev_token.end_lineno == cur_token_lineno - 1

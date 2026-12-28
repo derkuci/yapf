@@ -108,11 +108,13 @@ def _CreateLogicalLines(tokens):
       ctok.lineno = ctok.start[0]
       ctok.column = ctok.start[1]
       ctok.value = '\\'
+      ctok.parent = None
       formatted_tokens.append(format_token.FormatToken(ctok, 'CONTINUATION'))
 
     tok.lineno = tok.start[0]
     tok.column = tok.start[1]
     tok.value = tok.string
+    tok.parent = None
     formatted_tokens.append(
         format_token.FormatToken(tok, token.tok_name[tok.type]))
     prev_tok = tok

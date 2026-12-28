@@ -365,8 +365,9 @@ _STYLE_HELP = dict(
       (unless needed).
     """),
     SPLIT_ARGUMENTS_WHEN_COMMA_TERMINATED=textwrap.dedent("""\
-      Split before arguments if the argument list is terminated by a
-      comma.
+      Split before each argument, parameter, type parameter or class base when
+      its list ends with a comma. This option does not apply to containers or
+      imports.
     """),
     SPLIT_BEFORE_ARITHMETIC_OPERATOR=textwrap.dedent("""\
       Set to True to prefer splitting before '+', '-', '*', '/', '//', or '@'
@@ -406,12 +407,14 @@ _STYLE_HELP = dict(
       fit on a single line.
     """),
     SPLIT_BEFORE_FIRST_ARGUMENT=textwrap.dedent("""\
-      When a function call or definition does not fit on one line, break before
-      its first argument or parameter. This also applies to parentheses that
-      group an expression, except in the header of a compound statement such as
-      'if' or 'while'. Lists, parenthesized tuples, sets and dictionaries follow
-      the same wrapping rules regardless of this setting. A trailing comma or a
-      closing bracket style can still force a break before the first element.
+      When a function call, function definition or class definition does not fit
+      on one line, break before its first argument, parameter or base. Type
+      parameters follow the same rule, also in a 'type' statement. It also
+      applies to parentheses that group an expression, except in the header of a
+      compound statement such as 'if' or 'while'. Lists, parenthesized tuples,
+      sets and dictionaries follow the same wrapping rules regardless of this
+      setting. A trailing comma or a closing bracket style can still force a
+      break before the first element.
     """),
     SPLIT_BEFORE_LOGICAL_OPERATOR=textwrap.dedent("""\
       Set to True to prefer splitting before 'and' or 'or' rather than

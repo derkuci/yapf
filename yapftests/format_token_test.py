@@ -82,14 +82,14 @@ class FormatTokenTest(yapf_test_helper.YAPFTest):
         'lineno=0, splitpenalty=0)', str(tok))
     self.assertTrue(tok.is_comment)
 
-  def testIsMultilineString(self):
+  def testIsTripleQuotedString(self):
     tok = format_token.FormatToken(
         pytree.Leaf(token.STRING, '"""hello"""'), 'STRING')
-    self.assertTrue(tok.is_multiline_string)
+    self.assertTrue(tok.is_triple_quoted_string)
 
     tok = format_token.FormatToken(
         pytree.Leaf(token.STRING, 'r"""hello"""'), 'STRING')
-    self.assertTrue(tok.is_multiline_string)
+    self.assertTrue(tok.is_triple_quoted_string)
 
 
 if __name__ == '__main__':

@@ -97,7 +97,7 @@ def _CanMergeLineIntoIfStatement(lines, limit):
   Returns:
     True if the lines can be merged, False otherwise.
   """
-  if len(lines[1].tokens) == 1 and lines[1].last.is_multiline_string:
+  if len(lines[1].tokens) == 1 and lines[1].last.is_triple_quoted_string:
     # This might be part of a multiline shebang.
     return True
   if lines[0].lineno != lines[1].lineno:

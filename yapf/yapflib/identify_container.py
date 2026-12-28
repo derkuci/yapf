@@ -47,13 +47,17 @@ class _IdentifyContainers(pytree_visitor.PyTreeVisitor):
     if node.children[0].type != grammar_token.LPAR:
       return
 
-    if pytree_utils.NodeName(node.children[1]) == 'arglist':
-      for child in node.children[1].children:
-        pytree_utils.SetOpeningBracket(
-            pytree_utils.FirstLeafNode(child), node.children[0])
-    else:
-      pytree_utils.SetOpeningBracket(
-          pytree_utils.FirstLeafNode(node.children[1]), node.children[0])
+    _SetArguments(node.children[0], node.children[1])
+
+  def Visit_classdef(self, node):  # pylint: disable=invalid-name
+    # classdef ::= 'class' NAME [typeparams] ['(' [arglist] ')'] ':' suite
+    for child in node.children:
+      self.Visit(child)
+
+    for opening, bases in zip(node.children, node.children[1:]):
+      if (opening.type == grammar_token.LPAR and
+          bases.type != grammar_token.RPAR):
+        _SetArguments(opening, bases)
 
   def Visit_atom(self, node):  # pylint: disable=invalid-name
     for child in node.children:
@@ -67,3 +71,12 @@ class _IdentifyContainers(pytree_visitor.PyTreeVisitor):
     for child in node.children[1].children:
       pytree_utils.SetOpeningBracket(
           pytree_utils.FirstLeafNode(child), node.children[0])
+
+
+def _SetArguments(opening, arguments):
+  if pytree_utils.NodeName(arguments) == 'arglist':
+    for child in arguments.children:
+      pytree_utils.SetOpeningBracket(pytree_utils.FirstLeafNode(child), opening)
+  else:
+    pytree_utils.SetOpeningBracket(
+        pytree_utils.FirstLeafNode(arguments), opening)

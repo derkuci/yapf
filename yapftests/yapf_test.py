@@ -61,6 +61,15 @@ class FormatCodeTest(yapf_test_helper.YAPFTest):
     self._Check(unformatted_code, expected_formatted_code)
 
 
+class FormatASTTest(yapf_test_helper.YAPFTest):
+
+  def testSoftKeywordNamesAndArgumentLists(self):
+    formatted_code = yapf_api.FormatAST(
+        'lazy=call( match,[1,2] )\n',
+        style_config='{split_arguments_when_comma_terminated: true}')
+    self.assertCodeEqual('lazy = call(match, [1, 2])\n', formatted_code)
+
+
 class FormatFileTest(yapf_test_helper.YAPFTest):
 
   def setUp(self):  # pylint: disable=g-missing-super-call
@@ -916,6 +925,24 @@ class CommandLineTest(yapf_test_helper.YAPFTest):
         expected_formatted_code,
         extra_options=['--lines', '1-1'])
 
+  def testMultilineStringInSpecifiedLines(self):
+    unformatted_code = textwrap.dedent('''\
+        first  =  """text
+        text"""
+        second  =  """text
+        text"""
+    ''')
+    expected_formatted_code = textwrap.dedent('''\
+        first = """text
+        text"""
+        second  =  """text
+        text"""
+    ''')
+    self.assertYapfReformats(
+        unformatted_code,
+        expected_formatted_code,
+        extra_options=['--lines', '2-2'])
+
   def testDisabledMultilineStrings(self):
     unformatted_code = textwrap.dedent('''\
         foo=42
@@ -1565,6 +1592,10 @@ class BadInputTest(yapf_test_helper.YAPFTest):
     code = 'x = """hello\n'
     self.assertRaises(errors.YapfError, yapf_api.FormatCode, code)
 
+  def testUnterminatedFormatString(self):
+    code = "x = f'{name}\ny = '\n"
+    self.assertRaises(errors.YapfError, yapf_api.FormatCode, code)
+
 
 class DiffIndentTest(yapf_test_helper.YAPFTest):
 
@@ -1870,6 +1901,16 @@ class HorizontallyAlignedTrailingCommentsTest(yapf_test_helper.YAPFTest):
         a_longer_statement      # comment 2
     """)
     self._Check(unformatted_code, expected_formatted_code)
+
+  def testDisabledContinuedString(self):
+    code = textwrap.dedent("""\
+        show('first \\
+        second',   end  = '')  # yapf: disable
+        show('first \\
+        second'   # comment
+        )  # yapf: disable
+    """)
+    self._Check(code, code)
 
 
 class _SpacesAroundDictListTupleTestImpl(yapf_test_helper.YAPFTest):

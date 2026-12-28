@@ -42,6 +42,7 @@ from yapf.yapflib import subtypes
 
 _OPENING_BRACKETS = frozenset({'(', '[', '{'})
 _CLOSING_BRACKETS = frozenset({')', ']', '}'})
+_ARGUMENT_LISTS = frozenset({'arglist', 'typedargslist', 'typeparamlist'})
 
 
 def UnwrapPyTree(tree):
@@ -256,18 +257,14 @@ class PyTreeUnwrapper(pytree_visitor.PyTreeVisitor):
   def Visit_with_stmt(self, node):  # pylint: disable=invalid-name
     self._VisitCompoundStatement(node, self._WITH_STMT_ELEMS)
 
-  _MATCH_STMT_ELEMS = frozenset({'match', 'case'})
-
   def Visit_match_stmt(self, node):  # pylint: disable=invalid-name
-    self._VisitCompoundStatement(node, self._MATCH_STMT_ELEMS)
+    self._StartNewLine()
+    self.DefaultNodeVisit(node)
 
-  # case_block refers to the grammar element name in Grammar.txt
-  _CASE_BLOCK_ELEMS = frozenset({'case'})
-
-  def Visit_case_block(self, node):
+  def Visit_case_block(self, node):  # pylint: disable=invalid-name
     self._cur_depth += 1
     self._StartNewLine()
-    self._VisitCompoundStatement(node, self._CASE_BLOCK_ELEMS)
+    self.DefaultNodeVisit(node)
     self._cur_depth -= 1
 
   def Visit_suite(self, node):  # pylint: disable=invalid-name
@@ -299,6 +296,10 @@ class PyTreeUnwrapper(pytree_visitor.PyTreeVisitor):
     self.DefaultNodeVisit(node)
 
   def Visit_typedargslist(self, node):  # pylint: disable=invalid-name
+    _DetermineMustSplitAnnotation(node)
+    self.DefaultNodeVisit(node)
+
+  def Visit_typeparamlist(self, node):  # pylint: disable=invalid-name
     _DetermineMustSplitAnnotation(node)
     self.DefaultNodeVisit(node)
 
@@ -453,7 +454,18 @@ def _AdjustSplitPenalty(line):
 
 
 def _DetermineMustSplitAnnotation(node):
-  """Enforce a split in the list if the list ends with a comma."""
+  """Enforce a split in the list if the list ends with a comma.
+
+  `SPLIT_ARGUMENTS_WHEN_COMMA_TERMINATED` also splits before the closing
+  bracket, even after a single argument.
+  """
+
+  def EndsWithComma():
+    return node.children[-1].type == grammar_token.COMMA
+
+  def SplitArguments():
+    return (style.Get('SPLIT_ARGUMENTS_WHEN_COMMA_TERMINATED') and
+            EndsWithComma() and pytree_utils.NodeName(node) in _ARGUMENT_LISTS)
 
   def SplitBecauseTrailingComma():
     if style.Get('DISABLE_ENDING_COMMA_HEURISTIC'):
@@ -462,31 +474,30 @@ def _DetermineMustSplitAnnotation(node):
     if token.value == '(':
       if sum(1 for ch in node.children if ch.type == grammar_token.COMMA) < 2:
         return False
-    if (not isinstance(node.children[-1], pytree.Leaf) or
-        node.children[-1].value != ','):
-      return False
-    return True
+    return EndsWithComma()
 
   def SplitBecauseListContainsComment():
     return (not style.Get('DISABLE_SPLIT_LIST_WITH_COMMENT') and
             _ContainsComments(node))
 
-  if (not SplitBecauseTrailingComma() and
-      not SplitBecauseListContainsComment()):
+  children = node.children
+  if SplitArguments():
+    children = children + [node.next_sibling]
+  elif not (SplitBecauseTrailingComma() or SplitBecauseListContainsComment()):
     return
 
-  num_children = len(node.children)
+  num_children = len(children)
   index = 0
-  _SetMustSplitOnFirstLeaf(node.children[0])
+  _SetMustSplitOnFirstLeaf(children[0])
   while index < num_children - 1:
-    child = node.children[index]
+    child = children[index]
     if isinstance(child, pytree.Leaf) and child.value == ',':
-      next_child = node.children[index + 1]
+      next_child = children[index + 1]
       if next_child.type == grammar_token.COMMENT:
         index += 1
         if index >= num_children - 1:
           break
-      _SetMustSplitOnFirstLeaf(node.children[index + 1])
+      _SetMustSplitOnFirstLeaf(children[index + 1])
     index += 1
 
 

@@ -2,11 +2,67 @@
 # All notable changes to this project will be documented in this file.
 # This project adheres to [Semantic Versioning](http://semver.org/).
 
-## (0.41.0) UNRELEASED
+## UNRELEASED
+### Added
+- Support for the syntax of Python 3.12 to 3.15:
+  - type parameters and the `type` statement (PEP 695, PEP 696)
+  - any expression in the fields of an f-string (PEP 701)
+  - template strings (PEP 750)
+  - `except` with several exceptions and no parentheses (PEP 758)
+  - unpacking in comprehensions (PEP 798)
+  - lazy imports (PEP 810)
+### Changes
+- Wrap the bases of a class like the arguments of a call. A base such as
+  `Base[Key, Value]` stays whole when it fits on its own line, and the options
+  for argument lists apply.
+- Write the star of an exception group next to `except`, as in `except* A:`.
+### Fixed
+- Accept `match` and `case` as names wherever they are not keywords, and parse
+  files with many `match` statements quickly.
+- Do not add a blank line after a string with a backslash continuation, and leave
+  such a string untouched where formatting is disabled.
+- Keep a comment on the last line of a string that spans lines. Format such a
+  string with `--lines` when any of its lines is in the range.
+- With `SPLIT_ARGUMENTS_WHEN_COMMA_TERMINATED`, put every argument on its own
+  line, including one that starts with a bracket or has a comment after it, and
+  keep the parameters of a `lambda` together. The last comma in a tuple or an
+  import no longer has an effect.
+- Accept any expression after a star in a subscript, as in `a[*b or c]`.
+- Accept a star on the right of an augmented assignment, as in `x += *a, b`.
+- Do not split between `**` and the name after it, as in `f(**kwargs)`.
+- Do not hang when a line with only a backslash follows a comment.
+- Do not use a cached grammar of another build with the same version.
+
+## (2612.3) UNRELEASED
 ### Added
 - Optional bounded layout search settings for large logical lines. The bounded
   search takes over when a line is too large for the exact search. It can improve
   performance but may produce different formatting for these lines.
+### Changes
+- Wrap dictionaries and sets by the same rules as lists and tuples. A dictionary
+  key and its value count as one element, and an element that needs several lines
+  starts on its own line. Neighboring containers with a line break after their
+  opening bracket still share a line, as in `], [` and `}, {`.
+- Prefer splitting between the elements of a container or the arguments of a call
+  over splitting one that fits on its own line, regardless of the number of
+  elements.
+- Split before the first element of a container when aligning the following lines
+  with it would indent them too deeply.
+- Wrap containers and calls in operands, grouping parentheses and comprehensions
+  like anywhere else, instead of splitting or indenting them deeply.
+- Split before `==` like before all other comparison operators.
+- Keep the closing bracket of a container with its last element unless there is a
+  line break after the opening bracket.
+### Fixed
+- Keep a complete argument such as `f(x) - offset` on the current line when it
+  fits, just like `value - offset`.
+- Respect `DISABLE_SPLIT_LIST_WITH_COMMENT` after an opening bracket, and treat a
+  comment after the only element in brackets like one after several elements.
+- Prefer splitting after an operator over splitting a container in its operand
+  when the elements start with a parenthesis, as for all other elements.
+
+## [0.43.0] 2024-11-13
+### Added
 - New `DISABLE_SPLIT_LIST_WITH_COMMENT` flag.
  `DISABLE_SPLIT_LIST_WITH_COMMENT` is a new knob that changes the
   behavior of splitting a list when a comment is present inside the list.
@@ -69,35 +125,19 @@
   Note the behavioral change above; if you set
   `DISABLE_ENDING_COMMA_HEURISTIC=true` and want to keep the old behavior, you
   now also need to set `DISABLE_SPLIT_LIST_WITH_COMMENT=true`.
+- Add a pre-commit hook for `yapf-diff`.
 ### Changes
 - Remove dependency on importlib-metadata
 - Remove dependency on tomli when using >= py311
-- Format '.pyi' type sub files.
-- Wrap dictionaries and sets by the same rules as lists and tuples. A dictionary
-  key and its value count as one element, and an element that needs several lines
-  starts on its own line. Neighboring containers with a line break after their
-  opening bracket still share a line, as in `], [` and `}, {`.
-- Prefer splitting between the elements of a container or the arguments of a call
-  over splitting one that fits on its own line, regardless of the number of
-  elements.
-- Split before the first element of a container when aligning the following lines
-  with it would indent them too deeply.
-- Wrap containers and calls in operands, grouping parentheses and comprehensions
-  like anywhere else, instead of splitting or indenting them deeply.
-- Split before `==` like before all other comparison operators.
-- Keep the closing bracket of a container with its last element unless there is a
-  line break after the opening bracket.
+- Format '.pyi' type stub files.
 ### Fixed
-- Keep a complete argument such as `f(x) - offset` on the current line when it
-  fits, just like `value - offset`.
-- Respect `DISABLE_SPLIT_LIST_WITH_COMMENT` after an opening bracket, and treat a
-  comment after the only element in brackets like one after several elements.
 - Fix SPLIT_ARGUMENTS_WHEN_COMMA_TERMINATED for one-item named argument lists
   by taking precedence over SPLIT_BEFORE_NAMED_ASSIGNS.
 - Fix SPLIT_ALL_COMMA_SEPARATED_VALUES and SPLIT_ALL_TOP_LEVEL_COMMA_SEPARATED_VALUES
   being too agressive for lambdas and unpacking.
-- Prefer splitting after an operator over splitting a container in its operand
-  when the elements start with a parenthesis, as for all other elements.
+- Fix an occasional failure when importing yapf.
+- Do not read a half-written grammar cache when several yapf processes start at
+  the same time.
 
 ## [0.40.2] 2023-09-22
 ### Changes

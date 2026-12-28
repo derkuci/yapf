@@ -108,8 +108,7 @@ class _SubtypeAssigner(pytree_visitor.PyTreeVisitor):
           unpacking = False
 
   def Visit_expr_stmt(self, node):  # pylint: disable=invalid-name
-    # expr_stmt ::= testlist_star_expr (augassign (yield_expr|testlist)
-    #               | ('=' (yield_expr|testlist_star_expr))*)
+    # Mark every '=' in a chain of assignments.
     for child in node.children:
       self.Visit(child)
       if isinstance(child, pytree.Leaf) and child.value == '=':
@@ -155,6 +154,8 @@ class _SubtypeAssigner(pytree_visitor.PyTreeVisitor):
       if isinstance(child, pytree.Leaf) and child.value == '*':
         _AppendTokenSubtype(child, subtypes.UNARY_OPERATOR)
         _AppendTokenSubtype(child, subtypes.VARARGS_STAR)
+
+  Visit_star_test = Visit_star_expr
 
   def Visit_expr(self, node):  # pylint: disable=invalid-name
     # expr ::= xor_expr ('|' xor_expr)*
@@ -234,7 +235,7 @@ class _SubtypeAssigner(pytree_visitor.PyTreeVisitor):
         _AppendTokenSubtype(child, subtypes.SUBSCRIPT_BRACKET)
 
   def Visit_subscript(self, node):  # pylint: disable=invalid-name
-    # subscript ::= test | [test] ':' [test] [sliceop]
+    # subscript ::= test [':=' test] | [test] ':' [test] [sliceop]
     for child in node.children:
       self.Visit(child)
       if isinstance(child, pytree.Leaf) and child.value == ':':
@@ -248,8 +249,7 @@ class _SubtypeAssigner(pytree_visitor.PyTreeVisitor):
         _AppendTokenSubtype(child, subtypes.SUBSCRIPT_COLON)
 
   def Visit_argument(self, node):  # pylint: disable=invalid-name
-    # argument ::=
-    #     test [comp_for] | test '=' test
+    # Mark the '=' of a keyword argument and the star of an unpacked one.
     self._ProcessArgLists(node)
 
   def Visit_arglist(self, node):  # pylint: disable=invalid-name
@@ -276,13 +276,19 @@ class _SubtypeAssigner(pytree_visitor.PyTreeVisitor):
 
   def Visit_funcdef(self, node):  # pylint: disable=invalid-name
     # funcdef ::=
-    #     'def' NAME parameters ['->' test] ':' suite
+    #     'def' NAME [typeparams] parameters ['->' test] ':' suite
     for child in node.children:
-      if child.type == grammar_token.NAME and child.value != 'def':
-        _AppendTokenSubtype(child, subtypes.FUNC_DEF)
-        break
+      if pytree_utils.NodeName(child) == 'parameters':
+        _AppendLastLeafTokenSubtype(child.prev_sibling, subtypes.FUNC_DEF)
+      self.Visit(child)
+
+  def Visit_typeparam(self, node):  # pylint: disable=invalid-name
+    # typeparam ::= tname ['=' test] | '*' NAME ['=' (test|star_expr)] |
+    #               '**' NAME ['=' test]
     for child in node.children:
       self.Visit(child)
+      if child.type in (grammar_token.STAR, grammar_token.DOUBLESTAR):
+        _AppendTokenSubtype(child, _ARGLIST_TOKEN_TO_SUBTYPE[child.value])
 
   def Visit_parameters(self, node):  # pylint: disable=invalid-name
     # parameters ::= '(' [typedargslist] ')'
@@ -465,16 +471,9 @@ def _InsertPseudoParentheses(node):
       grammar_token.LPAR,
       '(',
       context=('', (first.get_lineno(), first.column - 1)))
-  last_lineno = last.get_lineno()
-  if last.type == grammar_token.STRING and '\n' in last.value:
-    last_lineno += last.value.count('\n')
-
-  if last.type == grammar_token.STRING and '\n' in last.value:
-    last_column = len(last.value.split('\n')[-1]) + 1
-  else:
-    last_column = last.column + len(last.value) + 1
+  last_lineno, last_column = pytree_utils.EndOfLeaf(last)
   rparen = pytree.Leaf(
-      grammar_token.RPAR, ')', context=('', (last_lineno, last_column)))
+      grammar_token.RPAR, ')', context=('', (last_lineno, last_column + 1)))
 
   lparen.is_pseudo = True
   rparen.is_pseudo = True
