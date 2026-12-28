@@ -56,6 +56,7 @@ class FormatToken(object):
 
   Attributes:
     node: The original token node.
+    index: Position of this token in its logical line.
     next_token: The token in the logical line after this token or None if this
       is the last token in the logical line.
     previous_token: The token in the logical line before this token or None if
@@ -67,10 +68,14 @@ class FormatToken(object):
     element: The innermost bracketed element that includes this token, or None
       outside of brackets. A bracket belongs to the element around it, and a
       separating comma to the element before it.
+    iterable_start: First token of the innermost comprehension iterable that
+      contains the break before this token, or None.
     container_opening: If the object is in a container, this points to its
       opening bracket.
     container_elements: If this is the start of a container, a list of the
       elements in the container.
+    container_penalties: The penalties for the first split inside this container
+      as pairs of the start of the expression it belongs to and the amount.
     whitespace_prefix: The prefix for the whitespace.
     spaces_required_before: The number of spaces required before a token. This
       is a lower-bound for the formatter and not a hard requirement. For
@@ -97,6 +102,7 @@ class FormatToken(object):
       name: (string) The name of the node.
     """
     self.node = node
+    self.index = 0
     self.name = name
     self.type = node.type
     self.column = node.column
@@ -111,8 +117,10 @@ class FormatToken(object):
     self.matching_bracket = None
     self.parameters = []
     self.element = None
+    self.iterable_start = None
     self.container_opening = None
     self.container_elements = []
+    self.container_penalties: list[tuple['FormatToken', int]] = []
     self.whitespace_prefix = ''
     self.total_length = 0
     self.total_must_breaks = 0
@@ -334,3 +342,9 @@ class FormatToken(object):
   def is_copybara_comment(self):
     return self.is_comment and re.match(
         r'#.*\bcopybara:\s*(strip|insert|replace)', self.value)
+
+  @property
+  def is_exempt_from_column_limit(self) -> bool:
+    """Return whether this comment is ignored when measuring line width."""
+    return bool(self.is_pylint_comment or self.is_pytype_comment or
+                self.is_copybara_comment)

@@ -43,6 +43,8 @@ NONSEMANTIC_TOKENS = frozenset(['DEDENT', 'INDENT', 'NEWLINE', 'ENDMARKER'])
 class Annotation(object):
   """Annotation names associated with pytrees."""
   CHILD_INDENT = 'child_indent'
+  COMPREHENSION_ITERABLE_END = 'comprehension_iterable_end'
+  CONTAINER_PENALTIES = 'container_penalties'
   NEWLINES = 'newlines'
   MUST_SPLIT = 'must_split'
   SPLIT_PENALTY = 'split_penalty'
@@ -99,7 +101,9 @@ def IsComprehension(content: pytree.Base) -> bool:
   A separating comma rules out a comprehension, so the check stops there instead
   of visiting every element of a long container.
   """
-  if NodeName(content) not in ('dictsetmaker', 'listmaker', 'testlist_gexp'):
+  if NodeName(content) not in (
+      'argument', 'dictsetmaker', 'listmaker', 'testlist_gexp'
+  ):
     return False
   for child in content.children:
     if NodeName(child) in ('comp_for', 'old_comp_for'):
@@ -363,8 +367,10 @@ def DumpNodeToString(node):
 def _PytreeNodeRepr(node):
   """Like pytree.Node.__repr__, but names instead of numbers for tokens."""
   if isinstance(node, pytree.Node):
-    return '%s(%s, %r)' % (node.__class__.__name__, NodeName(node),
-                           [_PytreeNodeRepr(c) for c in node.children])
+    return '%s(%s, %r)' % (
+        node.__class__.__name__, NodeName(node),
+        [_PytreeNodeRepr(c) for c in node.children]
+    )
   if isinstance(node, pytree.Leaf):
     return '%s(%s, %r)' % (node.__class__.__name__, NodeName(node), node.value)
 

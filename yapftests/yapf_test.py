@@ -1429,9 +1429,8 @@ def foo_function(arg1, arg2,
             pass
     """)
 
-    with utils.NamedTempFile(dirname=self.test_tmpdir) as (
-        stylefile, stylepath
-    ):
+    with utils.NamedTempFile(
+        dirname=self.test_tmpdir) as (stylefile, stylepath):
       p = subprocess.Popen(
           YAPF_BINARY + ['--style-help'],
           stdout=stylefile,

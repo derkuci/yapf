@@ -77,11 +77,21 @@
   key and its value count as one element, and an element that needs several lines
   starts on its own line. Neighboring containers with a line break after their
   opening bracket still share a line, as in `], [` and `}, {`.
-- Prefer splitting between the elements of a container over splitting an element
-  that fits on its own line, regardless of the number of elements.
+- Prefer splitting between the elements of a container or the arguments of a call
+  over splitting one that fits on its own line, regardless of the number of
+  elements.
 - Split before the first element of a container when aligning the following lines
   with it would indent them too deeply.
+- Wrap containers and calls in operands, grouping parentheses and comprehensions
+  like anywhere else, instead of splitting or indenting them deeply.
+- Split before `==` like before all other comparison operators.
+- Keep the closing bracket of a container with its last element unless there is a
+  line break after the opening bracket.
 ### Fixed
+- Keep a complete argument such as `f(x) - offset` on the current line when it
+  fits, just like `value - offset`.
+- Respect `DISABLE_SPLIT_LIST_WITH_COMMENT` after an opening bracket, and treat a
+  comment after the only element in brackets like one after several elements.
 - Fix SPLIT_ARGUMENTS_WHEN_COMMA_TERMINATED for one-item named argument lists
   by taking precedence over SPLIT_BEFORE_NAMED_ASSIGNS.
 - Fix SPLIT_ALL_COMMA_SEPARATED_VALUES and SPLIT_ALL_TOP_LEVEL_COMMA_SEPARATED_VALUES

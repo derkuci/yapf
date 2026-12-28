@@ -49,15 +49,11 @@ class LogicalLine(object):
       tokens: initial list of tokens
     """
     self.depth = depth
-    self._tokens = tokens or []
+    self._tokens = []
     self.disable = False
 
-    if self._tokens:
-      # Set up a doubly linked list.
-      for index, tok in enumerate(self._tokens[1:]):
-        # Note, 'index' is the index to the previous token.
-        tok.previous_token = self._tokens[index]
-        self._tokens[index].next_token = tok
+    for token in tokens or ():
+      self.AppendToken(token)
 
   def CalculateFormattingInformation(self):
     """Calculate the split penalties and running totals for the tokens."""
@@ -131,6 +127,7 @@ class LogicalLine(object):
 
   def AppendToken(self, token):
     """Append a new FormatToken to the tokens contained in this line."""
+    token.index = len(self._tokens)
     if self._tokens:
       token.previous_token = self.last
       self.last.next_token = token
@@ -658,6 +655,10 @@ def _SplitPenalty(prev_token, cur_token):
     # Don't split after a varargs * or kwargs **.
     return split_penalty.UNBREAKABLE
   if prev_token.OpensScope() and cval not in '([{':
+    if (prev_token.container_penalties and
+        prev_token.node.parent.type == python_symbols.trailer):
+      # The penalty of a generator argument is recorded at its bracket.
+      return 0
     # Slightly prefer
     return style.Get('SPLIT_PENALTY_AFTER_OPENING_BRACKET')
   if cval == ':':
@@ -670,9 +671,6 @@ def _SplitPenalty(prev_token, cur_token):
       subtypes.DEFAULT_OR_NAMED_ASSIGN in cur_token.subtypes):
     # Don't break before or after an default or named assignment.
     return split_penalty.UNBREAKABLE
-  if cval == '==':
-    # We would rather not split before an equality operator.
-    return split_penalty.STRONGLY_CONNECTED
   if cur_token.ClosesScope():
     # Give a slight penalty for splitting before the closing scope.
     return 100

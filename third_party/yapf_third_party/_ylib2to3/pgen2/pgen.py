@@ -404,6 +404,6 @@ def generate_grammar(filename_or_stream='Grammar.txt'):
   elif isinstance(filename_or_stream, StringIO):
     p = ParserGenerator(stream=filename_or_stream)
   else:
-    raise NotImplementedError('Type %s not implemented' %
-                              type(filename_or_stream))
+    raise NotImplementedError(
+        'Type %s not implemented' % type(filename_or_stream))
   return p.make_grammar()
