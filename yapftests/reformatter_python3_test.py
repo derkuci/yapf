@@ -538,6 +538,9 @@ class TestsForPython3Code(yapf_test_helper.YAPFTest):
 
         class SubclassTable[Key, Value](BaseTableWithVeryLongName[Key, tuple[Value, ...]]):
             pass
+
+
+        type ChildTable[Node] = BaseTableWithVeryLongName[tuple[Node, ...], Node] | None
     """)  # noqa
     expected_formatted_code = textwrap.dedent("""\
         def process_everything[Input: Hashable, Output: (str, bytes) = str](
@@ -560,6 +563,10 @@ class TestsForPython3Code(yapf_test_helper.YAPFTest):
         class SubclassTable[Key, Value](
                 BaseTableWithVeryLongName[Key, tuple[Value, ...]]):
             pass
+
+
+        type ChildTable[Node] = BaseTableWithVeryLongName[tuple[Node, ...],
+                                                          Node] | None
     """)
     llines = yapf_test_helper.ParseAndUnwrap(unformatted_code)
     self.assertCodeEqual(expected_formatted_code, reformatter.Reformat(llines))
