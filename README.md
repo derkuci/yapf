@@ -53,7 +53,8 @@ YAPF is supported by multiple editors via community extensions or plugins. See [
 
 ## Required Python versions
 
-YAPF supports Python 3.7+.
+YAPF supports Python 3.7+. It can format code with syntax up to Python 3.15,
+regardless of the version of Python that runs it.
 
 
 ## Usage
@@ -350,10 +351,6 @@ optional arguments:
                         directory is used).
   --binary BINARY       location of binary to use for YAPF
 ```
-
-## Python features not yet supported
-* Python 3.12 – [PEP 695 – Type Parameter Syntax](https://peps.python.org/pep-0695/) – [YAPF #1170](https://github.com/google/yapf/issues/1170)
-* Python 3.12 – [PEP 701 – Syntactic formalization of f-strings](https://peps.python.org/pep-0701/) – [YAPF #1136](https://github.com/google/yapf/issues/1136)
 
 ## Knobs
 
@@ -793,7 +790,9 @@ optional arguments:
 
 #### `SPLIT_ARGUMENTS_WHEN_COMMA_TERMINATED`
 
->    Split before arguments if the argument list is terminated by a comma.
+>    Split before each argument, parameter, type parameter or class base when
+>    its list ends with a comma. This option does not apply to containers or
+>    imports.
 
 #### `SPLIT_BEFORE_ARITHMETIC_OPERATOR`
 
@@ -845,12 +844,14 @@ optional arguments:
 
 #### `SPLIT_BEFORE_FIRST_ARGUMENT`
 
->    When a function call or definition does not fit on one line, break before
->    its first argument or parameter. This also applies to parentheses that
->    group an expression, except in the header of a compound statement such as
->    `if` or `while`. Lists, parenthesized tuples, sets and dictionaries follow
->    the same wrapping rules regardless of this setting. A trailing comma or a
->    closing bracket style can still force a break before the first element.
+>    When a function call, function definition or class definition does not fit
+>    on one line, break before its first argument, parameter or base. Type
+>    parameters follow the same rule, also in a `type` statement. It also
+>    applies to parentheses that group an expression, except in the header of a
+>    compound statement such as `if` or `while`. Lists, parenthesized tuples,
+>    sets and dictionaries follow the same wrapping rules regardless of this
+>    setting. A trailing comma or a closing bracket style can still force a
+>    break before the first element.
 >
 >    With `COLUMN_LIMIT = 40` and `SPLIT_BEFORE_FIRST_ARGUMENT = True`, the
 >    same five names wrap differently in a call and in a sequence.

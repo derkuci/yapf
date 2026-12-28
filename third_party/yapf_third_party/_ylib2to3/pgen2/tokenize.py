@@ -105,8 +105,10 @@ Double = r'[^"\\]*(?:\\.[^"\\]*)*"'
 Single3 = r"[^'\\]*(?:(?:\\.|'(?!''))[^'\\]*)*'''"
 # Tail end of """ string.
 Double3 = r'[^"\\]*(?:(?:\\.|"(?!""))[^"\\]*)*"""'
-_litprefix = r'(?:[uUrRbBfF]|[rR][fFbB]|[fFbBuU][rR])?'
+_litprefix = r'(?:[uUrRbB]|[rR][bB]|[bBuU][rR])?'
 Triple = group(_litprefix + "'''", _litprefix + '"""')
+# Opening quotes of an f-string or a t-string.
+FStringStart = r'(?:[fFtT][rR]?|[rR][fFtT])' + group("'''", '"""', "'", '"')
 # Single-line ' or " string.
 String = group(_litprefix + r"'[^\n'\\]*(?:\\.[^\n'\\]*)*'",
                _litprefix + r'"[^\n"\\]*(?:\\.[^\n"\\]*)*"')
@@ -128,15 +130,14 @@ Token = Ignore + PlainToken
 ContStr = group(
     _litprefix + r"'[^\n'\\]*(?:\\.[^\n'\\]*)*" + group("'", r'\\\r?\n'),
     _litprefix + r'"[^\n"\\]*(?:\\.[^\n"\\]*)*' + group('"', r'\\\r?\n'))
-PseudoExtras = group(r'\\\r?\n', Comment, Triple)
+PseudoExtras = group(r'\\\r?\n', Comment, FStringStart, Triple)
 PseudoToken = Whitespace + group(PseudoExtras, Number, Funny, ContStr, Name)
 
 tokenprog, pseudoprog, single3prog, double3prog = map(
     re.compile, (Token, PseudoToken, Single3, Double3))
 
 _strprefixes = (
-    _combinations('r', 'R', 'f', 'F') | _combinations('r', 'R', 'b', 'B')
-    | {'u', 'U', 'ur', 'uR', 'Ur', 'UR'})
+    _combinations('r', 'R', 'b', 'B') | {'u', 'U', 'ur', 'uR', 'Ur', 'UR'})
 
 endprogs = {
     "'": re.compile(Single),
@@ -158,6 +159,13 @@ triple_quoted = ({"'''", '"""'} | {f"{prefix}'''" for prefix in _strprefixes}
                  | {f'{prefix}"""' for prefix in _strprefixes})
 single_quoted = ({"'", '"'} | {f"{prefix}'" for prefix in _strprefixes}
                  | {f'{prefix}"' for prefix in _strprefixes})
+fstring_quoted = {
+    prefix + quote
+    for kind in 'fFtT'
+    for raw in ('', 'r', 'R')
+    for prefix in (kind + raw, raw + kind)
+    for quote in ("'", '"', "'''", '"""')
+}
 
 tabsize = 8
 
@@ -168,6 +176,77 @@ class TokenError(Exception):
 
 class StopTokenizing(Exception):
   pass
+
+
+class _FStringEnd:
+  """Matches the rest of an f-string or a t-string, one line at a time.
+
+  A replacement field may contain line breaks and strings with any quotes, so a
+  regular expression cannot find where the literal ends. This class stands in
+  for one: `match` returns None until the line that has the closing quotes.
+  """
+
+  _RAW_TEXT = r'''\{\{|\\\r?\n|\\[^{}]|[^\\{}'"\n]+|.'''
+  _TEXT = r'\\N\{[^}]*\}|' + _RAW_TEXT
+
+  def __init__(self, opening, start):
+    prefix = opening.rstrip('\'"')
+    self._start = start
+    self._quotes = re.compile(opening[len(prefix):])
+    self._is_triple = len(opening) - len(prefix) == 3
+    self._text = re.compile(
+        self._RAW_TEXT if 'r' in prefix.lower() else self._TEXT, re.DOTALL)
+    # The fields, format specifiers and brackets that are open.
+    self._stack = []
+    # Matches the rest of a string inside a field.
+    self._nested = None
+
+  def match(self, line, pos=0):
+    while pos < len(line):
+      if self._nested:
+        end = self._nested.match(line, pos)
+        if not end:
+          return None
+        pos = end.end(0)
+        self._nested = None
+      elif not self._stack or self._stack[-1] == 'format':
+        end = self._quotes.match(line, pos)
+        if end and not self._stack:
+          return end
+        if end or line[pos] == '\n' and not self._is_triple:
+          raise TokenError('unterminated f-string literal', self._start)
+        pos = self._SkipText(line, pos)
+      else:
+        pos = self._SkipToken(line, pos)
+    return None
+
+  def _SkipText(self, line, pos):
+    if line[pos] == '{' and (self._stack or line[pos:pos + 2] != '{{'):
+      self._stack.append('field')
+      return pos + 1
+    if line[pos] == '}' and self._stack:
+      del self._stack[-2:]
+      return pos + 1
+    return self._text.match(line, pos).end(0)
+
+  def _SkipToken(self, line, pos):
+    pseudomatch = pseudoprog.match(line, pos)
+    if not pseudomatch:  # the `!` of a conversion
+      return pos + 1
+    start, end = pseudomatch.span(1)
+    token = line[start:end]
+    if token[0] == ':' and self._stack[-1] == 'field':
+      self._stack.append('format')
+      return start + 1
+    if token in '([{':
+      self._stack.append(token)
+    elif token in ')]}':
+      self._stack.pop()
+    elif token in triple_quoted or token in fstring_quoted:
+      self._nested = endprogs.get(token) or _FStringEnd(token, self._start)
+    elif token[-1] == '\n' and token.strip('\\\r\n'):  # continued string
+      self._nested = endprogs[re.search('[\'"]', token).group()]
+    return end
 
 
 def printtoken(type, token, xxx_todo_changeme, xxx_todo_changeme1,
@@ -524,8 +603,8 @@ def generate_tokens(readline):
             yield stashed
             stashed = None
           yield (COMMENT, token, spos, epos, line)
-        elif token in triple_quoted:
-          endprog = endprogs[token]
+        elif token in triple_quoted or token in fstring_quoted:
+          endprog = endprogs.get(token) or _FStringEnd(token, spos)
           endmatch = endprog.match(line, pos)
           if endmatch:  # all on one line
             pos = endmatch.end(0)

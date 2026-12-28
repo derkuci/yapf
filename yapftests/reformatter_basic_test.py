@@ -1653,6 +1653,27 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
     llines = yapf_test_helper.ParseAndUnwrap(code)
     self.assertCodeEqual(code, reformatter.Reformat(llines))
 
+  def testContinuationMarkerAfterComment(self):
+    unformatted_code = textwrap.dedent("""\
+        # one
+        \\
+        x = [
+            a,  # two
+            \\
+            b,
+        ]
+    """)
+    expected_formatted_code = textwrap.dedent("""\
+        # one
+
+        x = [
+            a,  # two
+            b,
+        ]
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(unformatted_code)
+    self.assertCodeEqual(expected_formatted_code, reformatter.Reformat(llines))
+
   def testContinuationMarkerAfterStringWithContinuation(self):
     code = textwrap.dedent("""\
         s = 'foo \\
@@ -2281,6 +2302,27 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
     finally:
       style.SetGlobalStyle(style.CreateYapfStyle())
 
+  def testCommentAfterMultilineString(self):
+    code = textwrap.dedent('''\
+        name = f"{
+          user.name
+        }"  # type: str
+        text = """first
+        second"""  # noqa
+        # A comment on its own line.
+        texts = [
+            """first
+        second"""  # The last text
+            # and more about it.
+        ]
+        texts = {
+            'text': """first
+        second"""  # The only text.
+        }
+    ''')
+    llines = yapf_test_helper.ParseAndUnwrap(code)
+    self.assertCodeEqual(code, reformatter.Reformat(llines))
+
   def testDontSplitKeywordValueArguments(self):
     unformatted_code = textwrap.dedent("""\
         def mark_game_scored(gid):
@@ -2301,6 +2343,9 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
         FROM table
         WHERE day in {}'''
         days = ",".join(days)
+        title = 'orders of \\
+        the day'
+        print(title)
     """)
     llines = yapf_test_helper.ParseAndUnwrap(code)
     self.assertCodeEqual(code, reformatter.Reformat(llines))
@@ -3328,6 +3373,46 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
 
         class Point(pair('x', 'y'), Shape,
                     Comparable):
+            pass
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(code)
+    self.assertCodeEqual(expected, reformatter.Reformat(llines))
+
+  def testWrapBasesLikeArguments(self):
+    self.addCleanup(style.SetGlobalStyle, style.CreateYapfStyle())
+    config = style.CreateGoogleStyle()
+    config['COLUMN_LIMIT'] = 40
+    style.SetGlobalStyle(config)
+    code = textwrap.dedent("""\
+        class SubclassTable(BaseTable[Key, Value]): pass
+        class Table(Mixin, Base[Key, Value], metaclass=Meta): pass
+    """)
+    expected = textwrap.dedent("""\
+        class SubclassTable(
+                BaseTable[Key, Value]):
+            pass
+
+
+        class Table(Mixin,
+                    Base[Key, Value],
+                    metaclass=Meta):
+            pass
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(code)
+    self.assertCodeEqual(expected, reformatter.Reformat(llines))
+
+    config['SPLIT_BEFORE_FIRST_ARGUMENT'] = True
+    style.SetGlobalStyle(config)
+    expected = textwrap.dedent("""\
+        class SubclassTable(
+                BaseTable[Key, Value]):
+            pass
+
+
+        class Table(
+                Mixin,
+                Base[Key, Value],
+                metaclass=Meta):
             pass
     """)
     llines = yapf_test_helper.ParseAndUnwrap(code)

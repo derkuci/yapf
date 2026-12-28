@@ -169,14 +169,14 @@ def SpliceComments(tree):
                     node_with_line_parent)
                 break
               else:
-                if comment_lineno == prev_leaf[0].lineno:
+                prev_lineno, prev_column = pytree_utils.EndOfLeaf(prev_leaf[0])
+                if comment_lineno == prev_lineno:
                   comment_lines = comment_prefix.splitlines()
                   value = comment_lines[0].lstrip()
                   if value.rstrip('\n'):
-                    comment_column = prev_leaf[0].column
-                    comment_column += len(prev_leaf[0].value)
-                    comment_column += (
-                        len(comment_lines[0]) - len(comment_lines[0].lstrip()))
+                    comment_column = (
+                        prev_column + len(comment_lines[0]) -
+                        len(comment_lines[0].lstrip()))
                     comment_leaf = pytree.Leaf(
                         type=token.COMMENT,
                         value=value.rstrip('\n'),
@@ -245,7 +245,7 @@ def _CreateCommentsFromPrefix(comment_prefix,
           pygram.python_symbols.simple_stmt, [comment_leaf])
       comments.append(comment_node)
 
-    while index < len(lines) and not lines[index].lstrip():
+    while index < len(lines) and not lines[index].lstrip().startswith('#'):
       index += 1
 
   return comments

@@ -353,6 +353,28 @@ class TestsForPython3Code(yapf_test_helper.YAPFTest):
     llines = yapf_test_helper.ParseAndUnwrap(code)
     self.assertCodeEqual(code, reformatter.Reformat(llines))
 
+  def testFormatStringFields(self):
+    unformatted_code = textwrap.dedent("""\
+        user=f'{user['name']}: {', '.join(f'{key}={value!r:>{width}}' for key in keys)}'
+        path=rf'\\{root}\\{{name}}'+f'\\N{EM DASH}{'}'}'
+        address=f'{offset:=#10x}'
+        total=f'{
+            price*count  # the '}' before tax
+        :.2f}'
+        query=t"SELECT {column} FROM {tables["main"]:{"}"}}"+tail
+    """)  # noqa
+    expected_formatted_code = textwrap.dedent("""\
+        user = f'{user['name']}: {', '.join(f'{key}={value!r:>{width}}' for key in keys)}'
+        path = rf'\\{root}\\{{name}}' + f'\\N{EM DASH}{'}'}'
+        address = f'{offset:=#10x}'
+        total = f'{
+            price*count  # the '}' before tax
+        :.2f}'
+        query = t"SELECT {column} FROM {tables["main"]:{"}"}}" + tail
+    """)  # noqa
+    llines = yapf_test_helper.ParseAndUnwrap(unformatted_code)
+    self.assertCodeEqual(expected_formatted_code, reformatter.Reformat(llines))
+
   def testEllipses(self):
     # https://github.com/google/yapf/issues/533
     code = textwrap.dedent("""\
@@ -455,6 +477,231 @@ class TestsForPython3Code(yapf_test_helper.YAPFTest):
                 b = 1
             case _:
                 b = 2
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(unformatted_code)
+    self.assertCodeEqual(expected_formatted_code, reformatter.Reformat(llines))
+
+  def testSoftKeywordsAsNames(self):
+    code = textwrap.dedent("""\
+        match = case = 1
+        match(match, case)
+        match[case]: match = case
+        match match:
+            case case:
+                pass
+        match (match, case):
+            case (case, [match, _]):
+                match(case)
+        match (lambda: match):
+            case _:
+                case = match[lambda: case]
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(code)
+    self.assertCodeEqual(code, reformatter.Reformat(llines))
+
+  def testTypeParameters(self):
+    unformatted_code = textwrap.dedent("""\
+        type Pair [T]=tuple[T,T]
+        type  Table[K:Hashable,*Ts=*tuple[int],**P=[int]] = dict[K,int]
+        type = type(type)
+        class Stack [ T ] ( Base [ T ] ) :
+            async def push [U:(int,str)=int] (self,item:U=0)->T :
+                pass
+    """)
+    expected_formatted_code = textwrap.dedent("""\
+        type Pair[T] = tuple[T, T]
+        type Table[K: Hashable, *Ts = *tuple[int], **P = [int]] = dict[K, int]
+        type = type(type)
+
+
+        class Stack[T](Base[T]):
+
+            async def push[U: (int, str) = int](self, item: U = 0) -> T:
+                pass
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(unformatted_code)
+    self.assertCodeEqual(expected_formatted_code, reformatter.Reformat(llines))
+
+  def testWrapTypeParameters(self):
+    unformatted_code = textwrap.dedent("""\
+        def process_everything[Input: Hashable, Output: (str, bytes) = str](values: list[Input], default: Output) -> list[Output]:
+            pass
+
+
+        class Table[Key: Hashable = str, Value: dict[str, list[int]] = dict[str, list[int]]]:
+            pass
+
+
+        class Pair[Key, Value,]:
+            pass
+
+
+        class SubclassTable[Key, Value](BaseTableWithVeryLongName[Key, tuple[Value, ...]]):
+            pass
+    """)  # noqa
+    expected_formatted_code = textwrap.dedent("""\
+        def process_everything[Input: Hashable, Output: (str, bytes) = str](
+                values: list[Input], default: Output) -> list[Output]:
+            pass
+
+
+        class Table[Key: Hashable = str,
+                    Value: dict[str, list[int]] = dict[str, list[int]]]:
+            pass
+
+
+        class Pair[
+                Key,
+                Value,
+        ]:
+            pass
+
+
+        class SubclassTable[Key, Value](
+                BaseTableWithVeryLongName[Key, tuple[Value, ...]]):
+            pass
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(unformatted_code)
+    self.assertCodeEqual(expected_formatted_code, reformatter.Reformat(llines))
+
+  def testSplitCommaTerminatedArguments(self):
+    self.addCleanup(style.SetGlobalStyle, style.CreatePEP8Style())
+    config = style.CreatePEP8Style()
+    config['DISABLE_ENDING_COMMA_HEURISTIC'] = True
+    config['SPLIT_ARGUMENTS_WHEN_COMMA_TERMINATED'] = True
+    style.SetGlobalStyle(config)
+    unformatted_code = textwrap.dedent("""\
+        from pairs import (Pair, swap,)
+
+        sizes = {'one': (1,), 'two': (1, 2)}
+        type Table[K,  # key
+                   V,] = dict[K, V]
+
+
+        class Point(Pair[int, int],  # base
+                    Hashable,):
+            pass
+
+
+        def first[T, U,](pair: Pair[T, U]) -> T:
+            return call(pair, (0, 1), [2], lambda x, y: x,)
+
+
+        def second[T, U](pair: Pair[T, U],) -> U:
+            return (pair, 1,)
+    """)
+    expected_formatted_code = textwrap.dedent("""\
+        from pairs import (Pair, swap, )
+
+        sizes = {'one': (1, ), 'two': (1, 2)}
+        type Table[
+            K,  # key
+            V,
+        ] = dict[K, V]
+
+
+        class Point(
+                Pair[int, int],  # base
+                Hashable,
+        ):
+            pass
+
+
+        def first[
+                T,
+                U,
+        ](pair: Pair[T, U]) -> T:
+            return call(
+                pair,
+                (0, 1),
+                [2],
+                lambda x, y: x,
+            )
+
+
+        def second[T, U](
+            pair: Pair[T, U],
+        ) -> U:
+            return (pair, 1, )
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(unformatted_code)
+    self.assertCodeEqual(expected_formatted_code, reformatter.Reformat(llines))
+
+  def testExceptWithoutParentheses(self):
+    code = textwrap.dedent("""\
+        try:
+            pass
+        except OSError, ValueError:
+            pass
+        try:
+            pass
+        except* TypeError, KeyError:
+            pass
+        except* (IndexError, LookupError) as error:
+            pass
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(code)
+    self.assertCodeEqual(code, reformatter.Reformat(llines))
+
+  def testUnpackingInSubscripts(self):
+    unformatted_code = textwrap.dedent("""\
+        a = table[* key]
+        b = table[* key or default]
+        c = table[row, * key if key else default, 1 : 2]
+        table[* key or default] = value
+    """)
+    expected_formatted_code = textwrap.dedent("""\
+        a = table[*key]
+        b = table[*key or default]
+        c = table[row, *key if key else default, 1:2]
+        table[*key or default] = value
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(unformatted_code)
+    self.assertCodeEqual(expected_formatted_code, reformatter.Reformat(llines))
+
+  def testUnpackingInAugmentedAssignments(self):
+    unformatted_code = textwrap.dedent("""\
+        names += * first, last
+        names += first, * rest
+    """)
+    expected_formatted_code = textwrap.dedent("""\
+        names += *first, last
+        names += first, *rest
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(unformatted_code)
+    self.assertCodeEqual(expected_formatted_code, reformatter.Reformat(llines))
+
+  def testUnpackingInComprehensions(self):
+    unformatted_code = textwrap.dedent("""\
+        a = [* row for row in rows]
+        b = {** group for group in groups if group}
+        c = merge(* row for row in rows)
+        d = (* row or () for row in rows)
+        e = {** group if group else {} for group in groups}
+    """)
+    expected_formatted_code = textwrap.dedent("""\
+        a = [*row for row in rows]
+        b = {**group for group in groups if group}
+        c = merge(*row for row in rows)
+        d = (*row or () for row in rows)
+        e = {**group if group else {} for group in groups}
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(unformatted_code)
+    self.assertCodeEqual(expected_formatted_code, reformatter.Reformat(llines))
+
+  def testLazyImports(self):
+    unformatted_code = textwrap.dedent("""\
+        import os
+        lazy  import json
+        lazy from . import (a,b)
+        lazy = lazy(json)
+    """)
+    expected_formatted_code = textwrap.dedent("""\
+        import os
+        lazy import json
+        lazy from . import (a, b)
+
+        lazy = lazy(json)
     """)
     llines = yapf_test_helper.ParseAndUnwrap(unformatted_code)
     self.assertCodeEqual(expected_formatted_code, reformatter.Reformat(llines))

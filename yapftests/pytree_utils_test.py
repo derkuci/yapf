@@ -13,10 +13,13 @@
 # limitations under the License.
 """Tests for yapf.pytree_utils."""
 
+import os
+import tempfile
 import unittest
 
 from yapf_third_party._ylib2to3 import pygram
 from yapf_third_party._ylib2to3 import pytree
+from yapf_third_party._ylib2to3.pgen2 import driver
 from yapf_third_party._ylib2to3.pgen2 import token
 
 from yapf.pytree import pytree_utils
@@ -71,6 +74,21 @@ class ParseCodeToTreeTest(yapf_test_helper.YAPFTest):
   def testClassNotLocal(self):
     with self.assertRaises(SyntaxError):
       pytree_utils.ParseCodeToTree('class nonlocal: pass\n')
+
+
+class LoadGrammarTest(yapf_test_helper.YAPFTest):
+
+  def _LoadGrammar(self, contents):
+    with tempfile.TemporaryDirectory() as directory:
+      path = os.path.join(directory, 'Grammar.txt')
+      with open(path, 'w', encoding='utf-8') as grammar_file:
+        grammar_file.write(contents)
+      os.utime(path, (0, 0))
+      return driver.load_grammar(path)
+
+  def testCachedGrammarMatchesContents(self):
+    self.assertIn('spam', self._LoadGrammar("start: 'spam'\n").keywords)
+    self.assertIn('eggs', self._LoadGrammar("start: 'eggs'\n").keywords)
 
 
 class InsertNodesBeforeAfterTest(yapf_test_helper.YAPFTest):

@@ -215,7 +215,7 @@ class LogicalLine(object):
     Returns:
       A tuple of the ending line number and column.
     """
-    return (self.last.lineno, self.last.column + len(self.last.value))
+    return (self.last.end_lineno, self.last.end_column)
 
   @property
   def is_comment(self):
@@ -318,6 +318,9 @@ def _SpaceRequiredBetween(left, right, is_line_disabled):
   if lval == ',':
     # We want a space after a comma.
     return True
+  if lval == 'except' and rval == '*':
+    # The star of an exception group belongs to the keyword.
+    return False
   if lval == 'from' and rval == '.':
     # Space before the '.' in an import statement.
     return True
@@ -526,7 +529,7 @@ def _CanBreakBefore(prev_token, cur_token):
   if prev_token.is_name and cval == '[':
     # Don't break in the middle of an array dereference.
     return False
-  if cur_token.is_comment and prev_token.lineno == cur_token.lineno:
+  if cur_token.is_comment and prev_token.end_lineno == cur_token.lineno:
     # Don't break a comment at the end of the line.
     return False
   if subtypes.UNARY_OPERATOR in prev_token.subtypes:

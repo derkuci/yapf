@@ -28,6 +28,7 @@ through the code to commit the whitespace formatting.
 
 from yapf.pytree import split_penalty
 from yapf.pytree.pytree_utils import HasContainerElements
+from yapf.pytree.pytree_utils import IsArgumentListOpening
 from yapf.pytree.pytree_utils import IsComprehension
 from yapf.pytree.pytree_utils import IsContainerOpening
 from yapf.pytree.pytree_utils import NodeName
@@ -263,8 +264,9 @@ class FormatDecisionState(object):
                  style.Get('INDENT_CLOSING_BRACKETS')) and
                 self.stack[-1].split_before_closing_bracket else SPLIT_NONE)
       container = IsContainerOpening(current.matching_bracket.node)
-      if (current.value == ')' and previous.value == ',' and not container and
-          not _HasSingleComma(current.matching_bracket)):
+      if (previous.value == ',' and not container and
+          (current.value != ')' or
+           not _HasSingleComma(current.matching_bracket))):
         return SPLIT_HARD
       if _SeparateClosingBracket(current):
         return (SPLIT_HARD if self.stack[-1].split_before_closing_bracket and
@@ -273,7 +275,7 @@ class FormatDecisionState(object):
 
     split_first_argument = (
         style.Get('SPLIT_BEFORE_FIRST_ARGUMENT') and
-        (_OpensArgumentList(previous) or
+        (IsArgumentListOpening(previous.node) or
          (previous.value == '(' and not previous.is_pseudo and
           not IsContainerOpening(previous.node) and
           not _IsCompoundStatement(self.line.first))))
@@ -322,8 +324,8 @@ class FormatDecisionState(object):
         not (pprevious and pprevious.OpensScope()))
     if self.paren_level and (previous.value == ',' or first_element):
       tok = current.next_token
-      if current.container_opening and _OpensArgumentList(
-          current.container_opening):
+      if current.container_opening and IsArgumentListOpening(
+          current.container_opening.node):
         value = current
         if current.value in {'*', '**'}:
           value = tok
@@ -338,7 +340,7 @@ class FormatDecisionState(object):
         while tok and (tok.is_name or tok.value == '.'):
           tok = tok.next_token
         # Avoid joining multiline calls with '), Bar(' on the same line.
-        if (tok and _OpensArgumentList(tok) and
+        if (tok and IsArgumentListOpening(tok.node) and
             not self._FitsOnLine(current, tok.matching_bracket)):
           return (SPLIT_SOFT if previous.value == ',' and
                   IsContainerOpening(element.opening_bracket.node) and
@@ -421,15 +423,6 @@ class FormatDecisionState(object):
     ###########################################################################
     # Argument List Splitting
 
-    if style.Get('SPLIT_ARGUMENTS_WHEN_COMMA_TERMINATED'):
-      # Split before arguments in a function call or definition if the
-      # arguments are terminated by a comma.
-      opening = _GetOpeningBracket(current)
-      if opening and _OpensArgumentList(opening):
-        if previous.value in '(,':
-          if opening.matching_bracket.previous_token.value == ',':
-            return SPLIT_HARD
-
     if (style.Get('SPLIT_BEFORE_NAMED_ASSIGNS') and not current.is_comment and
         subtypes.DEFAULT_OR_NAMED_ASSIGN_ARG_LIST in current.subtypes):
       if (previous.value not in {'=', ':', '*', '**'} and
@@ -488,7 +481,8 @@ class FormatDecisionState(object):
     if (previous.value == '(' and current.is_name and pprevious and
         pprevious.is_name and
         (style.Get('SPLIT_BEFORE_EXPRESSION_AFTER_OPENING_PAREN') or
-         _StartsComprehension(current) or not _OpensArgumentList(previous) and
+         _StartsComprehension(current) or
+         NodeName(previous.node.parent) == 'classdef' and
          not self._FitsOnLine(current, element.last_token)) and
         not self._FitsOnLine(previous, previous.matching_bracket) and
         _IsFunctionCallWithArguments(current)):
@@ -507,7 +501,7 @@ class FormatDecisionState(object):
           return (SPLIT_HARD
                   if not self._FitsOnLine(current, previous.matching_bracket)
                   else SPLIT_NONE)
-      elif (_OpensArgumentList(previous) and
+      elif (IsArgumentListOpening(previous.node) and
             not self._FitsOnLine(previous, previous.matching_bracket)):
         if len(previous.container_elements) == 1:
           return SPLIT_NONE
@@ -527,12 +521,12 @@ class FormatDecisionState(object):
     # attempt to keep hand-written code in the same condition as it was before.
     # However, this may cause the formatter to fail to be idempotent.
     if (style.Get('SPLIT_BEFORE_BITWISE_OPERATOR') and current.value in '&|' and
-        previous.lineno < current.lineno):
+        previous.end_lineno < current.lineno):
       # Retain the split before a bitwise operator.
       return SPLIT_HARD
 
     if (current.is_comment and
-        previous.lineno < current.lineno - current.value.count('\n')):
+        previous.end_lineno < current.lineno - current.value.count('\n')):
       # If a comment comes in the middle of a logical line (like an if
       # conditional with comments interspersed), then we want to split if the
       # original comments were on a separate line.
@@ -1055,7 +1049,8 @@ class FormatDecisionState(object):
         if self.line_start <= first.index:
           penalty += amount
       holds_elements = (
-          _OpensArgumentList(opening) or IsContainerOpening(opening.node) and
+          IsArgumentListOpening(opening.node) or
+          IsContainerOpening(opening.node) and
           not IsComprehension(opening.node.next_sibling))
       if (element.first_token is not current and holds_elements and
           self._ElementFitsOnNewline(element, level)):
@@ -1217,7 +1212,7 @@ class FormatDecisionState(object):
     indent = self.stack[-1].indent
     previous = opening.previous_token
     if previous and previous.OpensScope():
-      if previous.is_pseudo or _OpensArgumentList(previous):
+      if previous.is_pseudo or IsArgumentListOpening(previous.node):
         return False
       width = opening.matching_bracket.total_length - opening.total_length
       if (IsContainerOpening(previous.node) and
@@ -1274,11 +1269,6 @@ def _IsCompoundStatement(token):
   parent_name = NodeName(token.node.parent)
   return value == 'match' and parent_name == 'match_stmt' or \
     value == 'case' and parent_name == 'case_stmt'
-
-
-def _OpensArgumentList(token):
-  return (token.value == '(' and
-          NodeName(token.node.parent) in {'trailer', 'parameters'})
 
 
 def _IsFunctionCallWithArguments(token):

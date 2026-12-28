@@ -130,7 +130,7 @@ class SplitPenaltyTest(yapf_test_helper.YAPFTest):
         ('B', UNBREAKABLE),
         ('(', UNBREAKABLE),
         ('A', None),
-        (')', None),
+        (')', STRONGLY_CONNECTED),
         (':', UNBREAKABLE),
         ('pass', None),
     ])

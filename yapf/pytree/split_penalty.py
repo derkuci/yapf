@@ -79,19 +79,23 @@ class _SplitPenaltyAssigner(pytree_visitor.PyTreeVisitor):
       prev_child = child
 
   def Visit_classdef(self, node):  # pylint: disable=invalid-name
-    # classdef ::= 'class' NAME ['(' [arglist] ')'] ':' suite
+    # classdef ::= 'class' NAME [typeparams] ['(' [arglist] ')'] ':' suite
     #
     # NAME
     _SetUnbreakable(node.children[1])
-    if len(node.children) > 4:
-      # opening '('
-      _SetUnbreakable(node.children[2])
+    for child in node.children:
+      if child.type == grammar_token.LPAR:
+        _SetUnbreakable(child)
+      elif (child.type == grammar_token.RPAR and
+            not (style.Get('INDENT_CLOSING_BRACKETS') or
+                 style.Get('DEDENT_CLOSING_BRACKETS'))):
+        _SetStronglyConnected(child)
     # ':'
     _SetUnbreakable(node.children[-2])
     self.DefaultNodeVisit(node)
 
   def Visit_funcdef(self, node):  # pylint: disable=invalid-name
-    # funcdef ::= 'def' NAME parameters ['->' test] ':' suite
+    # funcdef ::= 'def' NAME [typeparams] parameters ['->' test] ':' suite
     #
     # Can't break before the function name and before the colon. The parameters
     # are handled by child iteration.
@@ -141,6 +145,31 @@ class _SplitPenaltyAssigner(pytree_visitor.PyTreeVisitor):
             style.Get('DEDENT_CLOSING_BRACKETS')):
       _SetStronglyConnected(node.children[-1])
 
+  def Visit_typeparams(self, node):  # pylint: disable=invalid-name
+    # typeparams ::= '[' typeparamlist ']'
+    self.DefaultNodeVisit(node)
+
+    params = node.children[1]
+    _SetUnbreakable(node.children[0])
+    if not (style.Get('INDENT_CLOSING_BRACKETS') or
+            style.Get('DEDENT_CLOSING_BRACKETS') or
+            pytree_utils.LastLeafNode(params).value == ','):
+      _SetUnbreakable(node.children[-1])
+
+    # The parameters of a function and the bases of a class wrap first. A type
+    # statement has no such list, so that it can split between type parameters.
+    if (pytree_utils.NodeName(node.parent) == 'type_stmt' and
+        pytree_utils.NodeName(params) == 'typeparamlist'):
+      for param in params.children:
+        _IncreasePenalty(param, SUBSCRIPT)
+    else:
+      _IncreasePenalty(node, SUBSCRIPT)
+
+  def Visit_typeparam(self, node):  # pylint: disable=invalid-name
+    # typeparam ::= tname ['=' test] | '*' NAME ['=' (test|star_expr)] |
+    #               '**' NAME ['=' test]
+    self.Visit_argument(node)
+
   def Visit_arglist(self, node):  # pylint: disable=invalid-name
     # arglist ::= argument (',' argument)* [',']
     if node.children[0].type == grammar_token.STAR:
@@ -161,7 +190,7 @@ class _SplitPenaltyAssigner(pytree_visitor.PyTreeVisitor):
         _IncreasePenalty(child, CONNECTED)
 
   def Visit_argument(self, node):  # pylint: disable=invalid-name
-    # argument ::= test [comp_for] | test '=' test  # Really [keyword '='] test
+    # Keep the name of a keyword argument with its value.
     self.DefaultNodeVisit(node)
 
     for index in range(1, len(node.children) - 1):
@@ -330,7 +359,7 @@ class _SplitPenaltyAssigner(pytree_visitor.PyTreeVisitor):
           _SetStronglyConnected(trailer.children[-1])
 
   def Visit_subscriptlist(self, node):  # pylint: disable=invalid-name
-    # subscriptlist ::= subscript (',' subscript)* [',']
+    # subscriptlist ::= (subscript|star_test) (',' (subscript|star_test))* [',']
     self.DefaultNodeVisit(node)
     _SetSplitPenalty(pytree_utils.FirstLeafNode(node), 0)
     prev_child = None
@@ -340,7 +369,7 @@ class _SplitPenaltyAssigner(pytree_visitor.PyTreeVisitor):
       prev_child = child
 
   def Visit_subscript(self, node):  # pylint: disable=invalid-name
-    # subscript ::= test | [test] ':' [test] [sliceop]
+    # subscript ::= test [':=' test] | [test] ':' [test] [sliceop]
     _SetStronglyConnected(*node.children)
     self.DefaultNodeVisit(node)
 
@@ -425,6 +454,8 @@ class _SplitPenaltyAssigner(pytree_visitor.PyTreeVisitor):
     # star_expr ::= '*' expr
     self.DefaultNodeVisit(node)
     _IncreasePenalty(node, STAR_EXPR)
+
+  Visit_star_test = Visit_star_expr
 
   def Visit_expr(self, node):  # pylint: disable=invalid-name
     # expr ::= xor_expr ('|' xor_expr)*

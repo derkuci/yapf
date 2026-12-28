@@ -29,6 +29,13 @@ CONTINUATION = token.N_TOKENS
 _OPENING_BRACKETS = frozenset({'(', '[', '{'})
 _CLOSING_BRACKETS = frozenset({')', ']', '}'})
 
+# Names that are keywords only as part of these nodes.
+_SOFT_KEYWORDS = {
+    'match': 'match_stmt',
+    'case': 'case_block',
+    'lazy': 'lazy_import',
+}
+
 
 def _TabbedContinuationAlignPadding(spaces, align_style, tab_width):
   """Build padding string for continuation alignment in tabbed indentation.
@@ -57,6 +64,8 @@ class FormatToken(object):
   Attributes:
     node: The original token node.
     index: Position of this token in its logical line.
+    end_lineno: The number of the line on which this token ends.
+    end_column: The column after the last character of this token.
     next_token: The token in the logical line after this token or None if this
       is the last token in the logical line.
     previous_token: The token in the logical line before this token or None if
@@ -107,6 +116,7 @@ class FormatToken(object):
     self.type = node.type
     self.column = node.column
     self.lineno = node.lineno
+    self.end_lineno, self.end_column = pytree_utils.EndOfLeaf(node)
     self.value = node.value
 
     if self.is_continuation:
@@ -200,9 +210,7 @@ class FormatToken(object):
         return
 
     cur_lineno = self.lineno
-    prev_lineno = previous.lineno
-    if previous.is_multiline_string:
-      prev_lineno += previous.value.count('\n')
+    prev_lineno = previous.end_lineno
 
     if (cur_lineno != prev_lineno or
         (previous.is_pseudo and previous.value != ')' and
@@ -211,20 +219,11 @@ class FormatToken(object):
           self.column - first_column + depth * style.Get('INDENT_WIDTH'))
       return
 
-    cur_column = self.column
-    prev_column = previous.column
-    prev_len = len(previous.value)
-
+    prev_end = previous.end_column
     if previous.is_pseudo and previous.value == ')':
-      prev_column -= 1
-      prev_len = 0
+      prev_end = previous.column - 1
 
-    if previous.is_multiline_string:
-      prev_len = len(previous.value.split('\n')[-1])
-      if '\n' in previous.value:
-        prev_column = 0  # Last line starts in column 0.
-
-    self.spaces_required_before = cur_column - (prev_column + prev_len)
+    self.spaces_required_before = self.column - prev_end
 
   def OpensScope(self):
     return self.value in _OPENING_BRACKETS
@@ -295,11 +294,9 @@ class FormatToken(object):
   @property
   @lru_cache()
   def is_keyword(self):
-    return keyword.iskeyword(
-        self.value) or (self.value == 'match' and
-                        type_repr(self.node.parent.type) == 'match_stmt') or (
-                            self.value == 'case' and
-                            type_repr(self.node.parent.type) == 'case_block')
+    return keyword.iskeyword(self.value) or (
+        self.value in _SOFT_KEYWORDS and self.node.parent is not None and
+        type_repr(self.node.parent.type) == _SOFT_KEYWORDS[self.value])
 
   @property
   def is_name(self):
@@ -314,14 +311,8 @@ class FormatToken(object):
     return self.type == token.STRING
 
   @property
-  def is_multiline_string(self):
-    """Test if this string is a multiline string.
-
-    Returns:
-      A multiline string always ends with triple quotes, so if it is a string
-      token, inspect the last 3 characters and return True if it is a triple
-      double or triple single quote mark.
-    """
+  def is_triple_quoted_string(self):
+    """Token is a string in triple quotes, on one or more lines."""
     return self.is_string and self.value.endswith(('"""', "'''"))
 
   @property

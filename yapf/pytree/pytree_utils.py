@@ -81,6 +81,14 @@ def LastLeafNode(node):
   return LastLeafNode(node.children[-1])
 
 
+def EndOfLeaf(leaf: pytree.Leaf):
+  """Return the line and the column at which a leaf ends."""
+  if leaf.type == token.STRING and '\n' in leaf.value:
+    lines = leaf.value.split('\n')
+    return leaf.lineno + len(lines) - 1, len(lines[-1])
+  return leaf.lineno, leaf.column + len(leaf.value)
+
+
 def IsContainerOpening(node: pytree.Base) -> bool:
   """Return whether this bracket opens a display or generator expression."""
   if node.type not in (token.LPAR, token.LSQB, token.LBRACE):
@@ -93,6 +101,13 @@ def IsContainerOpening(node: pytree.Base) -> bool:
       content = content.next_sibling
     return content.type in (pygram.python_symbols.testlist_gexp, token.RPAR)
   return True
+
+
+def IsArgumentListOpening(node: pytree.Base) -> bool:
+  """Return whether this bracket opens arguments, parameters or class bases."""
+  if node.type == token.LPAR:
+    return NodeName(node.parent) in {'trailer', 'parameters', 'classdef'}
+  return node.type == token.LSQB and NodeName(node.parent) == 'typeparams'
 
 
 def IsComprehension(content: pytree.Base) -> bool:

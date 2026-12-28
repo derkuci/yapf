@@ -6,4 +6,5 @@ Reasons for forking:
 - lib2to3 itself is deprecated and no longer getting support
 
 Maintenance moving forward:
-- Most changes moving forward should only have to be done to the grammar files in this project.
+- Support for new syntax usually takes changes to ``Grammar.txt`` only. Black's grammar is a good reference, but rules that Python 2 code needs have to stay.
+- Black replaced its tokenizer with ``pytokens``. We keep ``pgen2/tokenize.py``: it returns an f-string as a single token, which is what YAPF formats, needs no further dependency and is faster than ``pytokens`` in pure Python.
