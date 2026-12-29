@@ -19,6 +19,9 @@
   annotation, as in `table[row, column] = f(` and `names: Dict[str, int] = f(`.
 - Keep `if` with the start of a comprehension filter and wrap long conditions
   like other expressions.
+- Charge the same for a closing bracket on its own line with and without a comma
+  before it. A tuple with one element now stays whole in
+  `(x,) if condition else (x, y)` when the longer one can split.
 - Treat `async` and `await` as reserved keywords everywhere, as in Python 3.7+.
   This allows asynchronous generator expressions outside `async def`.
 - Write the star of an exception group next to `except`, as in `except* A:`.
@@ -42,8 +45,15 @@
 - Accept any expression after a star in a subscript, as in `a[*b or c]`.
 - Accept a star on the right of an augmented assignment, as in `x += *a, b`.
 - Do not split between `**` and the name after it, as in `f(**kwargs)`.
-- Handle a line containing only a backslash after a comment, including
-  between comments at the start of an indented block.
+- Do not add a space between a unary operator and any operand, as in `-await x`
+  and `-True`.
+- Keep a line containing only a backslash. Between statements it is not indented,
+  so that it does not affect the indentation of the code after it. After a
+  comment or at the start of an indented block such a line caused a crash, an
+  endless loop or invalid code.
+- Keep the layout of a whole statement with a backslash continuation, including
+  its semicolons, its brackets and a suite on the same line as its header.
+- Do not add spaces to dictionaries where formatting is disabled.
 - Report the location and token of a parser error instead of raising
   `IndexError`.
 - Accept Unicode identifiers such as decomposed accented names and `℘`.

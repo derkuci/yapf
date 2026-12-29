@@ -181,6 +181,10 @@ class FormatToken(object):
       indent_before = (' ' * indent_level * style.Get('INDENT_WIDTH') +
                        ' ' * spaces)
 
+    if self.value.startswith('\\'):
+      # Python may use the indentation of a backslash for the line after it.
+      indent_before = ''
+
     if self.is_comment:
       comment_lines = [s.lstrip() for s in self.value.splitlines()]
       self.value = ('\n' + indent_before).join(comment_lines)

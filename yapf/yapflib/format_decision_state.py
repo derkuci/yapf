@@ -955,7 +955,7 @@ class FormatDecisionState(object):
       # Don't set the value here, as we need to look at the lines near
       # this one to determine the actual horizontal alignment value.
       return 0
-    elif current.spaces_required_before > 2 or self.line.disable:
+    elif current.spaces_required_before > 2 or self.line.is_verbatim:
       return current.spaces_required_before
 
     cont_aligned_indent = self._IndentWithContinuationAlignStyle(

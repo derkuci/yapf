@@ -21,6 +21,9 @@ making them easier to process.
   SpliceComments(): the main function exported by this module.
 """
 
+import itertools
+import re
+
 from yapf_third_party._ylib2to3 import pygram
 from yapf_third_party._ylib2to3 import pytree
 from yapf_third_party._ylib2to3.pgen2 import token
@@ -32,7 +35,9 @@ def SpliceComments(tree):
   """Given a pytree, splice comments into nodes of their own right.
 
   Extract comments from the prefixes where they are housed after parsing.
-  The prefixes that previously housed the comments become empty.
+  The prefixes that previously housed the comments become empty. A line with
+  only a backslash is a comment block of its own between statements. Within a
+  statement it leaves the whole prefix to the continuation splicer.
 
   Args:
     tree: a pytree.Node - the tree to work on. The tree is modified by this
@@ -51,19 +56,18 @@ def SpliceComments(tree):
         # Nodes don't have prefixes.
         _VisitNodeRec(child)
       else:
-        if child.prefix.lstrip().startswith('#'):
+        between_statements = prev_leaf[0] is None or prev_leaf[0].type in (
+            token.NEWLINE, token.INDENT, token.DEDENT
+        )
+        if child.prefix.strip() and (
+            between_statements or not re.search(r'(?m)^\s*\\', child.prefix)):
           # We have a comment prefix in this child, so splicing is needed.
           comment_prefix = child.prefix
           comment_lineno = child.lineno - comment_prefix.count('\n')
           comment_column = child.column
 
-          # Remember the leading indentation of this prefix and clear it.
           # Mopping up the prefix is important because we may go over this same
           # child in the next iteration...
-          child_prefix = child.prefix.lstrip('\n')
-          prefix_indent = child_prefix[:child_prefix.find('#')]
-          if '\n' in prefix_indent:
-            prefix_indent = prefix_indent[prefix_indent.rfind('\n') + 1:]
           child.prefix = ''
 
           if child.type == token.NEWLINE:
@@ -100,12 +104,16 @@ def SpliceComments(tree):
             #
             # In this case, we need to split them up ourselves.
 
+            # A backslash goes with the comment or code that follows it.
+            comment_prefix = re.sub(r'(?m)^[ \t]*(?=\\[\\\s]*\n([ \t]*))',
+                                    r'\1', comment_prefix)
+
             # Split into groups of comments at decreasing levels of indentation
             comment_groups = []
             comment_column = None
             for cmt in comment_prefix.split('\n'):
-              col = cmt.find('#')
-              if col < 0:
+              col = len(cmt) - len(cmt.lstrip())
+              if not cmt.strip():
                 if comment_column is None:
                   # Skip empty lines at the top of the first comment group
                   comment_lineno += 1
@@ -218,35 +226,26 @@ def _CreateCommentsFromPrefix(comment_prefix,
   Returns:
     The simple_stmt nodes if this is a standalone comment, otherwise a list of
     new COMMENT leafs. The prefix may consist of multiple comment blocks,
-    separated by blank lines. Each block gets its own leaf.
+    separated by blank lines or lines with only a backslash. Each block gets its
+    own leaf.
   """
   # The comment is stored in the prefix attribute, with no lineno of its
   # own. So we only know at which line it ends. To find out at which line it
   # starts, look at how many newlines the comment itself contains.
   comments = []
 
-  lines = comment_prefix.split('\n')
-  index = 0
-  while index < len(lines):
-    comment_block = []
-    while index < len(lines) and lines[index].lstrip().startswith('#'):
-      comment_block.append(lines[index].strip())
-      index += 1
-
-    if comment_block:
-      new_lineno = comment_lineno + index - 1
-      comment_block[0] = comment_block[0].strip()
-      comment_block[-1] = comment_block[-1].strip()
+  lines = [line.strip() for line in comment_prefix.split('\n')]
+  for kind, group in itertools.groupby(lines, key=lambda line: line[:1]):
+    comment_block = list(group)
+    comment_lineno += len(comment_block)
+    if kind:
       comment_leaf = pytree.Leaf(
           type=token.COMMENT,
           value='\n'.join(comment_block),
-          context=('', (new_lineno, comment_column)))
+          context=('', (comment_lineno - 1, comment_column)))
       comment_node = comment_leaf if not standalone else pytree.Node(
           pygram.python_symbols.simple_stmt, [comment_leaf])
       comments.append(comment_node)
-
-    while index < len(lines) and not lines[index].lstrip().startswith('#'):
-      index += 1
 
   return comments
 

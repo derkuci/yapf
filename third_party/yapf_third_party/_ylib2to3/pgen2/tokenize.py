@@ -532,6 +532,7 @@ def generate_tokens(readline):
         indent = line[:pos]
       if line.startswith(('\\\n', '\\\r\n'), pos):
         leading_indent = column, indent
+        yield (NL, line[pos:], (lnum, pos), (lnum, max), line)
         continue
       leading_indent = None
 

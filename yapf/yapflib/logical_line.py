@@ -51,6 +51,7 @@ class LogicalLine(object):
     self.depth = depth
     self._tokens = []
     self.disable = False
+    self._has_continuation = False
 
     for token in tokens or ():
       self.AppendToken(token)
@@ -100,7 +101,7 @@ class LogicalLine(object):
 
   def Split(self):
     """Split the line at semicolons."""
-    if not self.has_semicolon or self.disable:
+    if not self.has_semicolon or self.is_verbatim:
       return [self]
 
     llines = []
@@ -127,11 +128,17 @@ class LogicalLine(object):
 
   def AppendToken(self, token):
     """Append a new FormatToken to the tokens contained in this line."""
+    self._has_continuation = self._has_continuation or token.is_continuation
     token.index = len(self._tokens)
     if self._tokens:
       token.previous_token = self.last
       self.last.next_token = token
     self._tokens.append(token)
+
+  @property
+  def is_verbatim(self):
+    """Returns whether the line keeps its original layout."""
+    return self.disable or self._has_continuation
 
   @property
   def first(self):
@@ -388,10 +395,8 @@ def _SpaceRequiredBetween(left, right, is_line_disabled):
         return True
     else:
       return True
-  if (_IsUnaryOperator(left) and lval != 'not' and
-      (right.is_name or right.is_number or rval == '(')):
-    # The previous token was a unary op. No space is desired between it and
-    # the current token.
+  if _IsUnaryOperator(left) and lval != 'not':
+    # No space between a unary operator and its operand.
     return False
   if (subtypes.DEFAULT_OR_NAMED_ASSIGN in left.subtypes and
       subtypes.TYPED_NAME not in right.subtypes):
@@ -652,8 +657,8 @@ def _SplitPenalty(prev_token, cur_token):
   if subtypes.UNARY_OPERATOR in prev_token.subtypes:
     # Try not to break after a unary operator.
     return style.Get('SPLIT_PENALTY_AFTER_UNARY_OPERATOR')
-  if pval == ',':
-    # Breaking after a comma is fine, if need be.
+  if pval == ',' and not cur_token.ClosesScope():
+    # Breaking between elements is fine, if need be.
     return 0
   if pval == '**' or cval == '**':
     return split_penalty.STRONGLY_CONNECTED

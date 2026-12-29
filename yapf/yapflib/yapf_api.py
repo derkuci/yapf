@@ -124,11 +124,11 @@ def FormatTree(tree, style_config=None, lines=None):
 
   # Run passes on the tree, modifying it in place.
   comment_splicer.SpliceComments(tree)
-  continuation_splicer.SpliceContinuations(tree)
   subtype_assigner.AssignSubtypes(tree)
   identify_container.IdentifyContainers(tree)
   split_penalty.ComputeSplitPenalties(tree)
   blank_line_calculator.CalculateBlankLines(tree)
+  continuation_splicer.SpliceContinuations(tree)
 
   llines = pytree_unwrapper.UnwrapPyTree(tree)
   for lline in llines:
@@ -136,7 +136,7 @@ def FormatTree(tree, style_config=None, lines=None):
 
   lines = _LineRangesToSet(lines)
   _MarkLinesToFormat(llines, lines)
-  return reformatter.Reformat(_SplitSemicolons(llines), lines)
+  return reformatter.Reformat(llines, lines)
 
 
 def FormatAST(ast, style_config=None, lines=None):
@@ -165,7 +165,7 @@ def FormatAST(ast, style_config=None, lines=None):
 
   lines = _LineRangesToSet(lines)
   _MarkLinesToFormat(llines, lines)
-  return reformatter.Reformat(_SplitSemicolons(llines), lines)
+  return reformatter.Reformat(llines, lines)
 
 
 def FormatCode(unformatted_source,
@@ -249,13 +249,6 @@ def ReadFile(filename, logger=None):
              filename)
       logger(e)
     raise
-
-
-def _SplitSemicolons(lines):
-  res = []
-  for line in lines:
-    res.extend(line.Split())
-  return res
 
 
 DISABLE_PATTERN = r'^#.*\b(?:yapf:\s*disable|fmt: ?off)\b'

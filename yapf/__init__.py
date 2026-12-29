@@ -237,7 +237,10 @@ def _FormatFile(filename,
         lines=lines,
         print_diff=print_diff,
         logger=logging.warning)
-  except (OSError, UnicodeDecodeError, SyntaxError) as e:
+  except SyntaxError as e:
+    e.filename = filename
+    raise errors.YapfError(errors.FormatErrorMsg(e)) from e
+  except (OSError, UnicodeDecodeError) as e:
     raise errors.YapfError(str(e)) from e
 
   if not in_place and not quiet and reformatted_code:
