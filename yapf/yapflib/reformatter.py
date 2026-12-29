@@ -293,7 +293,7 @@ def _AlignTrailingComments(final_lines):
             continue
 
           # Calculate the length of each line in this logical line.
-          line_content = ''
+          line_length = 0
           pc_line_lengths = []
 
           for line_tok in this_line.tokens:
@@ -301,15 +301,16 @@ def _AlignTrailingComments(final_lines):
 
             newline_index = whitespace_prefix.rfind('\n')
             if newline_index != -1:
-              max_line_length = max(max_line_length, len(line_content))
-              line_content = ''
-
+              max_line_length = max(max_line_length, line_length)
+              line_length = 0
               whitespace_prefix = whitespace_prefix[newline_index + 1:]
 
             if line_tok.is_comment:
-              pc_line_lengths.append(len(line_content))
+              pc_line_lengths.append(line_length)
+            elif line_tok.end_lineno > line_tok.lineno:
+              line_length = line_tok.end_column
             else:
-              line_content += '{}{}'.format(whitespace_prefix, line_tok.value)
+              line_length += len(whitespace_prefix) + len(line_tok.value)
 
           if pc_line_lengths:
             max_line_length = max(max_line_length, max(pc_line_lengths))

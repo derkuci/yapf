@@ -77,8 +77,9 @@ class FormatToken(object):
     element: The innermost bracketed element that includes this token, or None
       outside of brackets. A bracket belongs to the element around it, and a
       separating comma to the element before it.
-    iterable_start: First token of the innermost comprehension iterable that
-      contains the break before this token, or None.
+    clause_start: First token of the innermost comprehension iterable or
+      filter containing the break before this token, or None. A filter starts
+      at its 'if', an iterable at the first token after 'in'.
     container_opening: If the object is in a container, this points to its
       opening bracket.
     container_elements: If this is the start of a container, a list of the
@@ -127,7 +128,7 @@ class FormatToken(object):
     self.matching_bracket = None
     self.parameters = []
     self.element = None
-    self.iterable_start = None
+    self.clause_start = None
     self.container_opening = None
     self.container_elements = []
     self.container_penalties: list[tuple['FormatToken', int]] = []

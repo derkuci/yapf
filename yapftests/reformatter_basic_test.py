@@ -1674,6 +1674,24 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
     llines = yapf_test_helper.ParseAndUnwrap(unformatted_code)
     self.assertCodeEqual(expected_formatted_code, reformatter.Reformat(llines))
 
+  def testContinuationBetweenBlockComments(self):
+    unformatted_code = textwrap.dedent("""\
+        if ready:
+          # first
+            \\
+          # second
+          run()
+    """)
+    expected_formatted_code = textwrap.dedent("""\
+        if ready:
+          # first
+
+          # second
+          run()
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(unformatted_code)
+    self.assertCodeEqual(expected_formatted_code, reformatter.Reformat(llines))
+
   def testContinuationMarkerAfterStringWithContinuation(self):
     code = textwrap.dedent("""\
         s = 'foo \\
@@ -1863,6 +1881,27 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
     """)  # noqa
     llines = yapf_test_helper.ParseAndUnwrap(code)
     self.assertCodeEqual(code, reformatter.Reformat(llines))
+
+  def testSplitValueInsteadOfAssignmentTarget(self):
+    unformatted_code = textwrap.dedent("""\
+        table[row, 0], table[row, 1] = convert_to_text(maximum(values[row] + offset, limit))
+        (first_name, second_name, last_name) = split_names(normalize(names[row], separator))
+        (first_name, second_name, last_name) = [name.strip() for name in names.split(separator)]
+        names: Dict[str, int] = convert_to_text(maximum(values[row] + offset, limit), row)
+    """)  # noqa
+    expected_formatted_code = textwrap.dedent("""\
+        table[row, 0], table[row, 1] = convert_to_text(
+            maximum(values[row] + offset, limit))
+        (first_name, second_name, last_name) = split_names(
+            normalize(names[row], separator))
+        (first_name, second_name, last_name) = [
+            name.strip() for name in names.split(separator)
+        ]
+        names: Dict[str, int] = convert_to_text(
+            maximum(values[row] + offset, limit), row)
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(unformatted_code)
+    self.assertCodeEqual(expected_formatted_code, reformatter.Reformat(llines))
 
   def testRelaxArraySubscriptAffinity(self):
     code = textwrap.dedent("""\
@@ -3518,6 +3557,61 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
             if offset is not None
             for num in range(offset + lower,
                              offset + upper)
+        ]
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(code)
+    self.assertCodeEqual(expected, reformatter.Reformat(llines))
+
+  def testComprehensionFilterWrapping(self):
+    """Keep a filter together or wrap its condition like an expression."""
+    self.addCleanup(style.SetGlobalStyle, style.CreateYapfStyle())
+    config = style.CreateYapfStyle()
+    config['COLUMN_LIMIT'] = 40
+    style.SetGlobalStyle(config)
+    code = textwrap.dedent("""\
+        visible = [item for item in items if not (item.hidden or item.disabled)]
+        sizes = [row for row in data
+                 if valid(row.width * scale, row.height * scale)]
+        allowed = [item for item in items if permitted(item, group)]
+    """)
+    expected = textwrap.dedent("""\
+        visible = [
+            item for item in items if not (
+                item.hidden or item.disabled)
+        ]
+        sizes = [
+            row for row in data
+            if valid(row.width * scale,
+                     row.height * scale)
+        ]
+        allowed = [
+            item for item in items
+            if permitted(item, group)
+        ]
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(code)
+    self.assertCodeEqual(expected, reformatter.Reformat(llines))
+
+  def testSplitBeforeComprehensionFilter(self):
+    self.addCleanup(style.SetGlobalStyle, style.CreateYapfStyle())
+    config = style.CreateYapfStyle()
+    config['COLUMN_LIMIT'] = 40
+    config['SPLIT_PENALTY_BEFORE_IF_EXPR'] = 30
+    style.SetGlobalStyle(config)
+    code = textwrap.dedent("""\
+        names = [x for x in rows if x.ok and (x.red or x.blue)]
+        colors = [x for x in rows if x not in ['alpha', 'beta', 'gamma']]
+    """)
+    expected = textwrap.dedent("""\
+        names = [
+            x for x in rows
+            if x.ok and (x.red or x.blue)
+        ]
+        colors = [
+            x for x in rows
+            if x not in [
+                'alpha', 'beta', 'gamma'
+            ]
         ]
     """)
     llines = yapf_test_helper.ParseAndUnwrap(code)

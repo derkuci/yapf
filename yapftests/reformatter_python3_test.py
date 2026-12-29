@@ -30,6 +30,12 @@ class TestsForPython3Code(yapf_test_helper.YAPFTest):
   def setUpClass(cls):  # pylint: disable=g-missing-super-call
     style.SetGlobalStyle(style.CreatePEP8Style())
 
+  def testUnicodeIdentifiers(self):
+    code = 'cafe\u0301s=\u2118.value+1\n'
+    expected = 'cafe\u0301s = \u2118.value + 1\n'
+    llines = yapf_test_helper.ParseAndUnwrap(code)
+    self.assertCodeEqual(expected, reformatter.Reformat(llines))
+
   def testTypedNames(self):
     unformatted_code = textwrap.dedent("""\
         def x(aaaaaaaaaaaaaaa:int,bbbbbbbbbbbbbbbb:str,ccccccccccccccc:dict,eeeeeeeeeeeeee:set={1, 2, 3})->bool:
@@ -107,6 +113,26 @@ class TestsForPython3Code(yapf_test_helper.YAPFTest):
     """)
     llines = yapf_test_helper.ParseAndUnwrap(code)
     self.assertCodeEqual(code, reformatter.Reformat(llines))
+
+  def testAsyncGeneratorExpressions(self):
+    code = textwrap.dedent("""\
+        def read_all(files):
+            return (await
+                    file.read() for file in files)
+
+
+        lines = (line async
+                 for line in stream)
+    """)
+    expected = textwrap.dedent("""\
+        def read_all(files):
+            return (await file.read() for file in files)
+
+
+        lines = (line async for line in stream)
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(code)
+    self.assertCodeEqual(expected, reformatter.Reformat(llines))
 
   def testNoSpacesAroundPowerOperator(self):
     unformatted_code = textwrap.dedent("""\
@@ -480,6 +506,22 @@ class TestsForPython3Code(yapf_test_helper.YAPFTest):
     """)
     llines = yapf_test_helper.ParseAndUnwrap(unformatted_code)
     self.assertCodeEqual(expected_formatted_code, reformatter.Reformat(llines))
+
+  def testMatchIndentation(self):
+    code = textwrap.dedent("""\
+        match point:
+            # Points on the horizontal axis
+            case Point(
+                    x,
+                    0,
+            ):
+                print(x)
+            # Other points
+            case _:
+                pass
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(code)
+    self.assertCodeEqual(code, reformatter.Reformat(llines))
 
   def testSoftKeywordsAsNames(self):
     code = textwrap.dedent("""\

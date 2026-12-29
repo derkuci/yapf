@@ -358,6 +358,19 @@ class _SplitPenaltyAssigner(pytree_visitor.PyTreeVisitor):
           # split the two.
           _SetStronglyConnected(trailer.children[-1])
 
+  def Visit_expr_stmt(self, node):  # pylint: disable=invalid-name
+    # expr_stmt ::= testlist_star_expr (annassign |
+    #               augassign (yield_expr | testlist_star_expr) |
+    #               ('=' (yield_expr | testlist_star_expr))*)
+    self.DefaultNodeVisit(node)
+    for target in node.children[:-1]:
+      _SetTargetPenalty(target, pytree_utils.FirstLeafNode(target))
+
+  def Visit_annassign(self, node):  # pylint: disable=invalid-name
+    # annassign ::= ':' test ['=' (yield_expr | testlist_star_expr)]
+    self.DefaultNodeVisit(node)
+    _SetTargetPenalty(node.children[1], pytree_utils.FirstLeafNode(node.parent))
+
   def Visit_subscriptlist(self, node):  # pylint: disable=invalid-name
     # subscriptlist ::= (subscript|star_test) (',' (subscript|star_test))* [',']
     self.DefaultNodeVisit(node)
@@ -383,7 +396,7 @@ class _SplitPenaltyAssigner(pytree_visitor.PyTreeVisitor):
         first = pytree_utils.FirstLeafNode(iterable)
         _RecAnnotate(first, pytree_utils.Annotation.SPLIT_PENALTY, CONNECTED)
         pytree_utils.SetNodeAnnotation(
-            first, pytree_utils.Annotation.COMPREHENSION_ITERABLE_END,
+            first, pytree_utils.Annotation.COMPREHENSION_CLAUSE_END,
             pytree_utils.LastLeafNode(iterable))
         break
     self.DefaultNodeVisit(node)
@@ -396,7 +409,11 @@ class _SplitPenaltyAssigner(pytree_visitor.PyTreeVisitor):
     # comp_if ::= 'if' old_test [comp_iter]
     _SetSplitPenalty(node.children[0],
                      style.Get('SPLIT_PENALTY_BEFORE_IF_EXPR'))
-    _SetStronglyConnected(node.children[1])
+    condition = node.children[1]
+    _SetStronglyConnected(pytree_utils.FirstLeafNode(condition))
+    pytree_utils.SetNodeAnnotation(
+        node.children[0], pytree_utils.Annotation.COMPREHENSION_CLAUSE_END,
+        pytree_utils.LastLeafNode(condition))
     self.DefaultNodeVisit(node)
 
   def Visit_old_comp_if(self, node):  # pylint: disable=invalid-name
@@ -620,13 +637,28 @@ def _IncreasePenalty(node, amt):
         if generator or (name == 'atom' and
                          pytree_utils.IsContainerOpening(child.children[0])):
           child = child.children[0]
-          annotation = pytree_utils.Annotation.CONTAINER_PENALTIES
-          penalties = pytree_utils.GetNodeAnnotation(child, annotation, [])
-          penalties.append((first_child_leaf, amt))
-          pytree_utils.SetNodeAnnotation(child, annotation, penalties)
+          _AddContainerPenalty(child, first_child_leaf, amt)
         RecExpression(child, first_child_leaf)
 
   RecExpression(node, pytree_utils.FirstLeafNode(node))
+
+
+def _SetTargetPenalty(node, first):
+  """Charge once for splitting a target or its annotation, not the value."""
+  if pytree_utils.NodeName(node) in {'atom', 'trailer'}:
+    if len(node.children) > 2:
+      _AddContainerPenalty(node.children[0], first, CONNECTED)
+    return
+  for child in node.children:
+    _SetTargetPenalty(child, first)
+
+
+def _AddContainerPenalty(opening, first, amt):
+  """Record a penalty for the first split inside the brackets."""
+  annotation = pytree_utils.Annotation.CONTAINER_PENALTIES
+  penalties = pytree_utils.GetNodeAnnotation(opening, annotation, [])
+  penalties.append((first, amt))
+  pytree_utils.SetNodeAnnotation(opening, annotation, penalties)
 
 
 def _FollowsComma(leaf):

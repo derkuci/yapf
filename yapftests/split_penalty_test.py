@@ -209,7 +209,7 @@ class SplitPenaltyTest(yapf_test_helper.YAPFTest):
         ('a', STRONGLY_CONNECTED),
         ('.', VERY_STRONGLY_CONNECTED + COMPARISON),
         ('x', DOTTED_NAME + COMPARISON),
-        ('==', STRONGLY_CONNECTED + COMPARISON),
+        ('==', COMPARISON),
         ('37', STRONGLY_CONNECTED),
         (']', None),
     ])

@@ -15,16 +15,26 @@
 - Wrap the bases of a class like the arguments of a call. A base such as
   `Base[Key, Value]` stays whole when it fits on its own line, and the options
   for argument lists apply.
+- Prefer splitting the value of an assignment over splitting its target or
+  annotation, as in `table[row, column] = f(` and `names: Dict[str, int] = f(`.
+- Keep `if` with the start of a comprehension filter and wrap long conditions
+  like other expressions.
+- Treat `async` and `await` as reserved keywords everywhere, as in Python 3.7+.
+  This allows asynchronous generator expressions outside `async def`.
 - Write the star of an exception group next to `except`, as in `except* A:`.
 ### Fixed
 - Indent all elements in the header of a compound statement alike. Those starting
   with a bracket could line up with the body of the statement.
+- Align comments before the first `case` with the other cases and indent
+  hanging lines in a `case` header past its body.
 - Accept `match` and `case` as names wherever they are not keywords, and parse
   files with many `match` statements quickly.
 - Do not add a blank line after a string with a backslash continuation, and leave
   such a string untouched where formatting is disabled.
 - Keep a comment on the last line of a string that spans lines. Format such a
   string with `--lines` when any of its lines is in the range.
+- Align trailing comments using the last line of a multiline string when
+  `SPACES_BEFORE_COMMENT` lists alignment columns.
 - With `SPLIT_ARGUMENTS_WHEN_COMMA_TERMINATED`, put every argument on its own
   line, including one that starts with a bracket or has a comment after it, and
   keep the parameters of a `lambda` together. The last comma in a tuple or an
@@ -32,7 +42,11 @@
 - Accept any expression after a star in a subscript, as in `a[*b or c]`.
 - Accept a star on the right of an augmented assignment, as in `x += *a, b`.
 - Do not split between `**` and the name after it, as in `f(**kwargs)`.
-- Do not hang when a line with only a backslash follows a comment.
+- Handle a line containing only a backslash after a comment, including
+  between comments at the start of an indented block.
+- Report the location and token of a parser error instead of raising
+  `IndexError`.
+- Accept Unicode identifiers such as decomposed accented names and `℘`.
 - Do not use a cached grammar of another build with the same version.
 
 ## (2612.3) UNRELEASED

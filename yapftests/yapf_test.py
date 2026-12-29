@@ -25,6 +25,7 @@ import textwrap
 import unittest
 from io import StringIO
 
+from yapf_third_party._ylib2to3.pgen2 import parse
 from yapf_third_party._ylib2to3.pgen2 import tokenize
 
 from yapf.yapflib import errors
@@ -1584,9 +1585,19 @@ def foo_function(arg1, arg2,
 class BadInputTest(yapf_test_helper.YAPFTest):
   """Test yapf's behaviour when passed bad input."""
 
+  def testParseErrorLocation(self):
+    error = parse.ParseError('bad input', tokenize.NAME, 'name', (' ', (2, 4)))
+    error.filename = 'example.py'
+    self.assertEqual("example.py:2:4: bad input: 'name'",
+                     errors.FormatErrorMsg(error))
+
   def testBadSyntax(self):
     code = '  a = 1\n'
     self.assertRaises(errors.YapfError, yapf_api.FormatCode, code)
+
+  def testNullByte(self):
+    with self.assertRaisesRegex(errors.YapfError, 'example.py:.*null bytes'):
+      yapf_api.FormatCode('data = \x00\n', filename='example.py')
 
   def testBadCode(self):
     code = 'x = """hello\n'
@@ -1677,6 +1688,23 @@ class HorizontallyAlignedTrailingCommentsTest(yapf_test_helper.YAPFTest):
         func(3)       # Line 4
                       # Line 5
                       # Line 6
+    """)
+    self._Check(unformatted_code, expected_formatted_code)
+
+  def testCommentsAfterMultilineStrings(self):
+    unformatted_code = textwrap.dedent("""\
+        x = '''first
+        last''' # one
+        y = "first\\
+        last" # two
+        z = 3 # three
+    """)
+    expected_formatted_code = textwrap.dedent("""\
+        x = '''first
+        last'''       # one
+        y = "first\\
+        last"         # two
+        z = 3         # three
     """)
     self._Check(unformatted_code, expected_formatted_code)
 

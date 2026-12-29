@@ -743,12 +743,16 @@ class FormatDecisionState(object):
     """Move the line start past the expressions that already ended.
 
     The search can then merge states that differ only in splits inside them.
+    For a filter, keep the distinction between 'if' starting its own line
+    and 'if' following the previous clause.
     """
-    start = self.next_token.index
-    first = self.next_token.iterable_start
-    while first and self.line_start <= first.index:
-      start = first.index
-      first = first.iterable_start
+    token = self.next_token
+    while token.clause_start and self.line_start <= token.clause_start.index:
+      token = token.clause_start
+    start = token.index
+    if (token.value == 'if' and subtypes.COMP_IF in token.subtypes and
+        self.line_start < start):
+      start -= 1
 
     element = self.next_token.element
     while element and self.line_start <= element.first_token.index:
@@ -1030,13 +1034,22 @@ class FormatDecisionState(object):
     Splitting an expression that could move to a new line instead is charged
     once. It has no earlier split if it starts on the current line. Every split
     in nested brackets also counts as a split of the container around them.
+
+    Keep a filter's outer expression together. When its arguments or elements
+    need wrapping, prefer moving 'if' to its own line first. A group such as
+    'if not (...)' can instead wrap directly after its opening parenthesis.
     """
     current = self.next_token
     penalty = 0
-    first = current.iterable_start
+    first = current.clause_start
     while first and self.line_start <= first.index:
       penalty += split_penalty.CONNECTED
-      first = first.iterable_start
+      if first.value == 'if':
+        if (first.element is current.element or
+            self.line_start < first.index and
+            _HoldsElements(current.element.opening_bracket)):
+          penalty += split_penalty.CONNECTED
+      first = first.clause_start
 
     element = current.element
     level = -2 if current.ClosesScope() else -1
@@ -1046,11 +1059,7 @@ class FormatDecisionState(object):
       for first, amount in opening.container_penalties:
         if self.line_start <= first.index:
           penalty += amount
-      holds_elements = (
-          IsArgumentListOpening(opening.node) or
-          IsContainerOpening(opening.node) and
-          not IsComprehension(opening.node.next_sibling))
-      if (element.first_token is not current and holds_elements and
+      if (element.first_token is not current and _HoldsElements(opening) and
           self._ElementFitsOnNewline(element, level)):
         if self.line_start <= element.first_token.index:
           penalty += split_penalty.CONNECTED
@@ -1230,7 +1239,16 @@ _COMPOUND_STMTS = frozenset({
     'except',
     'def',
     'class',
+    'match',
+    'case',
 })
+
+
+def _HoldsElements(opening):
+  """Return whether the brackets hold arguments or container elements."""
+  return (IsArgumentListOpening(opening.node) or
+          IsContainerOpening(opening.node) and
+          not IsComprehension(opening.node.next_sibling))
 
 
 def _StartsComprehension(token):
@@ -1259,14 +1277,9 @@ def _FirstElementStartsLine(opening):
 
 
 def _IsCompoundStatement(token):
-  value = token.value
-  if value == 'async':
+  if token.value == 'async':
     token = token.next_token
-  if token.value in _COMPOUND_STMTS:
-    return True
-  parent_name = NodeName(token.node.parent)
-  return value == 'match' and parent_name == 'match_stmt' or \
-    value == 'case' and parent_name == 'case_stmt'
+  return token.value in _COMPOUND_STMTS and token.is_keyword
 
 
 def _IsFunctionCallWithArguments(token):

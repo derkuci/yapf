@@ -196,9 +196,9 @@ def FormatCode(unformatted_source,
   """
   try:
     tree = pytree_utils.ParseCodeToTree(unformatted_source)
-  except Exception as e:
+  except errors.PARSE_ERRORS as e:
     e.filename = filename
-    raise errors.YapfError(errors.FormatErrorMsg(e))
+    raise errors.YapfError(errors.FormatErrorMsg(e)) from e
 
   reformatted_source = FormatTree(tree, style_config=style_config, lines=lines)
 
@@ -217,8 +217,7 @@ def ReadFile(filename, logger=None):
   """Read the contents of the file.
 
   An optional logger can be specified to emit messages to your favorite logging
-  stream. If specified, then no exception is raised. This is external so that it
-  can be used by third-party applications.
+  stream before propagating the error to the caller.
 
   Arguments:
     filename: (unicode) The name of the file.
@@ -243,14 +242,12 @@ def ReadFile(filename, logger=None):
   except IOError as e:  # pragma: no cover
     if logger:
       logger(e)
-    e.args = (e.args[0], (filename, e.args[1][1], e.args[1][2], e.args[1][3]))
     raise
   except UnicodeDecodeError as e:  # pragma: no cover
     if logger:
       logger('Could not parse %s! Consider excluding this file with --exclude.',
              filename)
       logger(e)
-    e.args = (e.args[0], (filename, e.args[1][1], e.args[1][2], e.args[1][3]))
     raise
 
 

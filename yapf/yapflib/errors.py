@@ -13,7 +13,10 @@
 # limitations under the License.
 """YAPF error objects."""
 
+from yapf_third_party._ylib2to3.pgen2 import parse
 from yapf_third_party._ylib2to3.pgen2 import tokenize
+
+PARSE_ERRORS = (SyntaxError, tokenize.TokenError, parse.ParseError)
 
 
 def FormatErrorMsg(e):
@@ -27,14 +30,20 @@ def FormatErrorMsg(e):
     e: An exception.
 
   Returns:
-    A properly formatted error message string.
+    The formatted diagnostic, or the original message for other exceptions.
   """
   if isinstance(e, SyntaxError):
-    return '{}:{}:{}: {}'.format(e.filename, e.lineno, e.offset, e.msg)
-  if isinstance(e, tokenize.TokenError):
-    return '{}:{}:{}: {}'.format(e.filename, e.args[1][0], e.args[1][1],
-                                 e.args[0])
-  return '{}:{}:{}: {}'.format(e.args[1][0], e.args[1][1], e.args[1][2], e.msg)
+    if e.lineno is None:
+      return '{}: {}'.format(e.filename, e.msg)
+    lineno, column, msg = e.lineno, e.offset, e.msg
+  elif isinstance(e, tokenize.TokenError):
+    msg, (lineno, column) = e.args
+  elif isinstance(e, parse.ParseError):
+    lineno, column = e.context[1]
+    msg = '{}: {!r}'.format(e.msg, e.value)
+  else:
+    return str(e)
+  return '{}:{}:{}: {}'.format(e.filename, lineno, column, msg)
 
 
 class YapfError(Exception):

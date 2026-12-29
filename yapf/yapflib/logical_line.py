@@ -659,7 +659,8 @@ def _SplitPenalty(prev_token, cur_token):
     return split_penalty.STRONGLY_CONNECTED
   if prev_token.OpensScope() and cval not in '([{':
     if (prev_token.container_penalties and
-        prev_token.node.parent.type == python_symbols.trailer):
+        prev_token.node.parent.type == python_symbols.trailer and
+        pytree_utils.IsComprehension(prev_token.node.next_sibling)):
       # The penalty of a generator argument is recorded at its bracket.
       return 0
     # Slightly prefer

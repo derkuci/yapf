@@ -125,7 +125,6 @@ class PyTreeUnwrapper(pytree_visitor.PyTreeVisitor):
       'try_stmt',
       'expect_clause',
       'with_stmt',
-      'match_stmt',
       'case_block',
       'funcdef',
       'classdef',
@@ -144,15 +143,14 @@ class PyTreeUnwrapper(pytree_visitor.PyTreeVisitor):
     # funcdef, it is a "top" comment for the whole function.
     # TODO(eliben): add more relevant compound statements here.
     single_stmt_suite = (
-        node.parent and pytree_utils.NodeName(node.parent) in self._STMT_TYPES)
-    is_comment_stmt = pytree_utils.IsCommentStatement(node)
-    is_inside_match = node.parent and pytree_utils.NodeName(
-        node.parent) == 'match_stmt'
-    if (single_stmt_suite and not is_comment_stmt) or is_inside_match:
+        node.parent and
+        pytree_utils.NodeName(node.parent) in self._STMT_TYPES and
+        not pytree_utils.IsCommentStatement(node))
+    if single_stmt_suite:
       self._cur_depth += 1
     self._StartNewLine()
     self.DefaultNodeVisit(node)
-    if (single_stmt_suite and not is_comment_stmt) or is_inside_match:
+    if single_stmt_suite:
       self._cur_depth -= 1
 
   def _VisitCompoundStatement(self, node, substatement_names):
@@ -259,13 +257,15 @@ class PyTreeUnwrapper(pytree_visitor.PyTreeVisitor):
 
   def Visit_match_stmt(self, node):  # pylint: disable=invalid-name
     self._StartNewLine()
-    self.DefaultNodeVisit(node)
+    for child in node.children:
+      if child.type == grammar_token.NEWLINE:
+        self._cur_depth += 1
+      self.Visit(child)
+    self._cur_depth -= 1
 
   def Visit_case_block(self, node):  # pylint: disable=invalid-name
-    self._cur_depth += 1
     self._StartNewLine()
     self.DefaultNodeVisit(node)
-    self._cur_depth -= 1
 
   def Visit_suite(self, node):  # pylint: disable=invalid-name
     # A 'suite' starts a new indentation level in Python.
@@ -352,7 +352,7 @@ def _MatchBrackets(line):
 
 
 def _IdentifyElements(line):
-  """Record the innermost bracketed element and iterable of every token.
+  """Record the innermost bracketed element and comprehension clause.
 
   Only commas that belong to the brackets separate elements. The commas between
   lambda parameters or comprehension targets are part of an element.
@@ -361,18 +361,18 @@ def _IdentifyElements(line):
     line: (LogicalLine) A logical line.
   """
   elements = []
-  iterables = []
+  clauses = []
   outer_tokens = {}
   for token in line.tokens:
-    if iterables:
-      token.iterable_start, end = iterables[-1]
+    if clauses:
+      token.clause_start, end = clauses[-1]
       if token.node is end:
-        iterables.pop()
+        clauses.pop()
 
     end = pytree_utils.GetNodeAnnotation(
-        token.node, pytree_utils.Annotation.COMPREHENSION_ITERABLE_END)
+        token.node, pytree_utils.Annotation.COMPREHENSION_CLAUSE_END)
     if end is not None and end is not token.node:
-      iterables.append((token, end))
+      clauses.append((token, end))
 
     if token.ClosesScope():
       elements.pop().last_token = token.previous_token

@@ -82,7 +82,7 @@ def _combinations(*l):  # noqa: E741
 Whitespace = r'[ \f\t]*'
 Comment = r'#[^\r\n]*'
 Ignore = Whitespace + any(r'\\\r?\n' + Whitespace) + maybe(Comment)
-Name = r'\w+'
+Name = r'[a-zA-Z0-9_\x80-\U0010ffff]+'
 
 Binnumber = r'0[bB]_?[01]+(?:_[01]+)*'
 Hexnumber = r'0[xX]_?[\da-fA-F]+(?:_[\da-fA-F]+)*[lL]?'
@@ -474,12 +474,7 @@ def generate_tokens(readline):
   contstr, needcont = '', 0
   contline = None
   indents = [0]
-
-  # 'stashed' and 'async_*' are used for async/await parsing
-  stashed = None
-  async_def = False
-  async_def_indent = 0
-  async_def_nl = False
+  leading_indent = None
 
   while 1:  # loop over lines in stream
     try:
@@ -514,6 +509,8 @@ def generate_tokens(readline):
 
     elif parenlev == 0 and not continued:  # new statement
       if not line:
+        if leading_indent is not None:
+          raise TokenError('EOF in multi-line statement', (lnum, 0))
         break
       column = 0
       while pos < max:  # measure leading whitespace
@@ -529,9 +526,14 @@ def generate_tokens(readline):
       if pos == max:
         break
 
-      if stashed:
-        yield stashed
-        stashed = None
+      if leading_indent and leading_indent[0]:
+        column, indent = leading_indent
+      else:
+        indent = line[:pos]
+      if line.startswith(('\\\n', '\\\r\n'), pos):
+        leading_indent = column, indent
+        continue
+      leading_indent = None
 
       if line[pos] in '#\r\n':  # skip comments or blank lines
         if line[pos] == '#':
@@ -551,25 +553,14 @@ def generate_tokens(readline):
 
       if column > indents[-1]:  # count indents or dedents
         indents.append(column)
-        yield (INDENT, line[:pos], (lnum, 0), (lnum, pos), line)
+        yield (INDENT, indent, (lnum, 0), (lnum, pos), line)
       while column < indents[-1]:
         if column not in indents:
           raise IndentationError(
               'unindent does not match any outer indentation level',
               ('<tokenize>', lnum, pos, line))
         indents = indents[:-1]
-
-        if async_def and async_def_indent >= indents[-1]:
-          async_def = False
-          async_def_nl = False
-          async_def_indent = 0
-
         yield (DEDENT, '', (lnum, pos), (lnum, pos), line)
-
-      if async_def and async_def_nl and async_def_indent >= indents[-1]:
-        async_def = False
-        async_def_nl = False
-        async_def_indent = 0
 
     else:  # continued statement
       if not line:
@@ -590,18 +581,10 @@ def generate_tokens(readline):
           newline = NEWLINE
           if parenlev > 0:
             newline = NL
-          elif async_def:
-            async_def_nl = True
-          if stashed:
-            yield stashed
-            stashed = None
           yield (newline, token, spos, epos, line)
 
         elif initial == '#':
           assert not token.endswith('\n')
-          if stashed:
-            yield stashed
-            stashed = None
           yield (COMMENT, token, spos, epos, line)
         elif token in triple_quoted or token in fstring_quoted:
           endprog = endprogs.get(token) or _FStringEnd(token, spos)
@@ -609,9 +592,6 @@ def generate_tokens(readline):
           if endmatch:  # all on one line
             pos = endmatch.end(0)
             token = line[start:pos]
-            if stashed:
-              yield stashed
-              stashed = None
             yield (STRING, token, spos, (lnum, pos), line)
           else:
             strstart = (lnum, start)  # multiple lines
@@ -629,43 +609,19 @@ def generate_tokens(readline):
             contline = line
             break
           else:  # ordinary string
-            if stashed:
-              yield stashed
-              stashed = None
             yield (STRING, token, spos, epos, line)
-        elif initial.isidentifier():  # ordinary name
-          if token in ('async', 'await'):
-            if async_def:
-              yield (
-                  ASYNC if token == 'async' else AWAIT, token, spos, epos, line
-              )
-              continue
-
-          tok = (NAME, token, spos, epos, line)
-          if token == 'async' and not stashed:
-            stashed = tok
-            continue
-
-          if token in ('def', 'for'):
-            if (stashed and stashed[0] == NAME and stashed[1] == 'async'):
-
-              if token == 'def':
-                async_def = True
-                async_def_indent = indents[-1]
-
-              yield (ASYNC, stashed[1], stashed[2], stashed[3], stashed[4])
-              stashed = None
-
-          if stashed:
-            yield stashed
-            stashed = None
-
-          yield tok
+        elif token.isidentifier():  # ordinary name
+          if token == 'async':
+            kind = ASYNC
+          elif token == 'await':
+            kind = AWAIT
+          else:
+            kind = NAME
+          yield (kind, token, spos, epos, line)
+        elif not token.isascii():
+          yield (ERRORTOKEN, token, spos, epos, line)
         elif initial == '\\':  # continued stmt
           # This yield is new; needed for better idempotency:
-          if stashed:
-            yield stashed
-            stashed = None
           yield (NL, token, spos, (lnum, pos), line)
           continued = 1
         else:
@@ -673,17 +629,10 @@ def generate_tokens(readline):
             parenlev = parenlev + 1
           elif initial in ')]}':
             parenlev = parenlev - 1
-          if stashed:
-            yield stashed
-            stashed = None
           yield (OP, token, spos, epos, line)
       else:
         yield (ERRORTOKEN, line[pos], (lnum, pos), (lnum, pos + 1), line)
         pos = pos + 1
-
-  if stashed:
-    yield stashed
-    stashed = None
 
   for indent in indents[1:]:  # pop remaining indent levels
     yield (DEDENT, '', (lnum, 0), (lnum, 0), '')
