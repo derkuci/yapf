@@ -289,18 +289,20 @@ class _SplitPenaltyAssigner(pytree_visitor.PyTreeVisitor):
     self.DefaultNodeVisit(node)
 
   def Visit_power(self, node):  # pylint: disable=invalid-name,missing-docstring
-    # power ::= atom trailer* ['**' factor]
+    # power ::= ['await'] atom trailer* ['**' factor]
     self.DefaultNodeVisit(node)
+    children = node.children
+    if children[0].type == grammar_token.AWAIT:
+      children = children[1:]
 
     # When atom is followed by a trailer, we can not break between them.
     # E.g. arr[idx] - no break allowed between 'arr' and '['.
-    if (len(node.children) > 1 and
-        pytree_utils.NodeName(node.children[1]) == 'trailer'):
+    if (len(children) > 1 and pytree_utils.NodeName(children[1]) == 'trailer'):
       # children[1] itself is a whole trailer: we don't want to
       # mark all of it as unbreakable, only its first token: (, [ or .
-      first = pytree_utils.FirstLeafNode(node.children[1])
+      first = pytree_utils.FirstLeafNode(children[1])
       if first.value != '.':
-        _SetUnbreakable(node.children[1].children[0])
+        _SetUnbreakable(children[1].children[0])
 
       # A special case when there are more trailers in the sequence. Given:
       #   atom tr1 tr2
@@ -309,14 +311,14 @@ class _SplitPenaltyAssigner(pytree_visitor.PyTreeVisitor):
       # We can't put breaks between either of the '.', '(', or '[' and the names
       # *preceding* them.
       prev_trailer_idx = 1
-      while prev_trailer_idx < len(node.children) - 1:
+      while prev_trailer_idx < len(children) - 1:
         cur_trailer_idx = prev_trailer_idx + 1
-        cur_trailer = node.children[cur_trailer_idx]
+        cur_trailer = children[cur_trailer_idx]
         if pytree_utils.NodeName(cur_trailer) != 'trailer':
           break
 
         # Now we know we have two trailers one after the other
-        prev_trailer = node.children[prev_trailer_idx]
+        prev_trailer = children[prev_trailer_idx]
         if prev_trailer.children[-1].value != ')':
           # Set the previous node unbreakable if it's not a function call:
           #   atom tr1() tr2
@@ -330,7 +332,7 @@ class _SplitPenaltyAssigner(pytree_visitor.PyTreeVisitor):
     # takes care of the special case of:
     #   atom tr1 tr2 ... trn
     # where the 'tr#' are trailers that may end in a ')'.
-    for trailer in node.children[1:]:
+    for trailer in children[1:]:
       if pytree_utils.NodeName(trailer) != 'trailer':
         break
       if trailer.children[0].value in '([':
@@ -357,6 +359,17 @@ class _SplitPenaltyAssigner(pytree_visitor.PyTreeVisitor):
           # connected region.  It's sometimes necessary, though undesirable, to
           # split the two.
           _SetStronglyConnected(trailer.children[-1])
+
+    # Prefer splitting the last arguments or subscript over the subscripts
+    # before them, as in: table[row, column].append(value)
+    trailers = [
+        child for child in children
+        if pytree_utils.NodeName(child) == 'trailer' and len(child.children) > 2
+    ]
+    for trailer in trailers[:-1]:
+      if trailer.children[0].value == '[':
+        _AddContainerPenalty(trailer.children[0],
+                             pytree_utils.FirstLeafNode(node), CONNECTED)
 
   def Visit_expr_stmt(self, node):  # pylint: disable=invalid-name
     # expr_stmt ::= testlist_star_expr (annassign |

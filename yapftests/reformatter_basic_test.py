@@ -1709,6 +1709,8 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
             'output_dirs', [],
             'Lorem ipsum dolor sit amet, consetetur adipiscing elit. Donec a diam lectus. '
             'Sed sit amet ipsum mauris. Maecenas congue.')
+        first_long_name = convert_to_text(
+            'The brackets after this description end in the exact last column.').strip()
     """)  # noqa
     llines = yapf_test_helper.ParseAndUnwrap(code)
     self.assertCodeEqual(code, reformatter.Reformat(llines))
@@ -1884,11 +1886,13 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
     llines = yapf_test_helper.ParseAndUnwrap(code)
     self.assertCodeEqual(code, reformatter.Reformat(llines))
 
-  def testSplitValueInsteadOfAssignmentTarget(self):
+  def testKeepTargetsAndSubscriptsWhole(self):
     unformatted_code = textwrap.dedent("""\
         table[row, 0], table[row, 1] = convert_to_text(maximum(values[row] + offset, limit))
         (first_name, second_name, last_name) = [name.strip() for name in names.split(separator)]
         names: Dict[str, int] = convert_to_text(maximum(values[row] + offset, limit), row)
+        table[row_name, column_name].append(convert_to_text(values[row_name] + last_offset))
+        await table[(row, column)].append(convert_to_text(maximum(values[row], limit), row))
     """)  # noqa
     expected_formatted_code = textwrap.dedent("""\
         table[row, 0], table[row, 1] = convert_to_text(
@@ -1898,6 +1902,10 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
         ]
         names: Dict[str, int] = convert_to_text(
             maximum(values[row] + offset, limit), row)
+        table[row_name, column_name].append(
+            convert_to_text(values[row_name] + last_offset))
+        await table[(row, column)].append(
+            convert_to_text(maximum(values[row], limit), row))
     """)
     llines = yapf_test_helper.ParseAndUnwrap(unformatted_code)
     self.assertCodeEqual(expected_formatted_code, reformatter.Reformat(llines))
@@ -2964,6 +2972,20 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
     """)
     llines = yapf_test_helper.ParseAndUnwrap(unformatted_code)
     self.assertCodeEqual(expected_code, reformatter.Reformat(llines))
+
+    self.addCleanup(style.SetGlobalStyle, style.CreateYapfStyle())
+    code = 'result = table[first_row, second_column,]\n'
+    expected = 'result = table[\n    first_row,\n    second_column,]\n'
+    for option, value in [
+        ('SPLIT_BEFORE_CLOSING_BRACKET', False),
+        ('DISABLE_ENDING_COMMA_HEURISTIC', True)
+    ]:
+      config = style.CreateYapfStyle()
+      config['COLUMN_LIMIT'] = 28
+      config[option] = value
+      style.SetGlobalStyle(config)
+      llines = yapf_test_helper.ParseAndUnwrap(code)
+      self.assertCodeEqual(expected, reformatter.Reformat(llines))
 
   def testListWithFunctionCalls(self):
     unformatted_code = textwrap.dedent("""\

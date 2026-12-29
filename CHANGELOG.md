@@ -17,17 +17,25 @@
   for argument lists apply.
 - Prefer splitting the value of an assignment over splitting its target or
   annotation, as in `table[row, column] = f(` and `names: Dict[str, int] = f(`.
+- Prefer splitting the arguments of a call over splitting a subscript before it,
+  as in `table[row, column].append(`. Wrap a call after `await` like other calls.
 - Keep `if` with the start of a comprehension filter and wrap long conditions
   like other expressions.
 - Charge the same for a closing bracket on its own line with and without a comma
   before it. A tuple with one element now stays whole in
   `(x,) if condition else (x, y)` when the longer one can split.
+- Keep the closing bracket of a subscript with its content unless there is a line
+  break after the opening bracket, as for containers. This affects styles that
+  dedent or indent closing brackets.
 - Treat `async` and `await` as reserved keywords everywhere, as in Python 3.7+.
   This allows asynchronous generator expressions outside `async def`.
 - Write the star of an exception group next to `except`, as in `except* A:`.
 ### Fixed
-- Indent all elements in the header of a compound statement alike. Those starting
-  with a bracket could line up with the body of the statement.
+- Indent the elements in the header of a compound statement by where the closing
+  bracket goes. They are indented past the body of the statement, unless the
+  closing bracket is on its own line and separates them from the body. Before,
+  elements starting with a bracket could line up with the body in either case.
+- Keep empty brackets together when they end in the last column.
 - Align comments before the first `case` with the other cases and indent
   hanging lines in a `case` header past its body.
 - Accept `match` and `case` as names wherever they are not keywords, and parse

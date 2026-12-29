@@ -512,8 +512,8 @@ class TestsForPython3Code(yapf_test_helper.YAPFTest):
         match point:
             # Points on the horizontal axis
             case Point(
-                    x,
-                    0,
+                x,
+                0,
             ):
                 print(x)
             # Other points
@@ -596,8 +596,8 @@ class TestsForPython3Code(yapf_test_helper.YAPFTest):
 
 
         class Pair[
-                Key,
-                Value,
+            Key,
+            Value,
         ]:
             pass
 
@@ -656,6 +656,8 @@ class TestsForPython3Code(yapf_test_helper.YAPFTest):
 
 
         def second[T, U](pair: Pair[T, U],) -> U:
+            if valid(pair,):
+                return pair[1]
             return (pair, 1,)
     """)
     expected_formatted_code = textwrap.dedent("""\
@@ -669,15 +671,15 @@ class TestsForPython3Code(yapf_test_helper.YAPFTest):
 
 
         class Point(
-                Pair[int, int],  # base
-                Hashable,
+            Pair[int, int],  # base
+            Hashable,
         ):
             pass
 
 
         def first[
-                T,
-                U,
+            T,
+            U,
         ](pair: Pair[T, U]) -> T:
             return call(
                 pair,
@@ -690,6 +692,10 @@ class TestsForPython3Code(yapf_test_helper.YAPFTest):
         def second[T, U](
             pair: Pair[T, U],
         ) -> U:
+            if valid(
+                pair,
+            ):
+                return pair[1]
             return (pair, 1, )
     """)
     llines = yapf_test_helper.ParseAndUnwrap(unformatted_code)

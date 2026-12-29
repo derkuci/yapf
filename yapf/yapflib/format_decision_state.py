@@ -160,7 +160,8 @@ class FormatDecisionState(object):
       return False
 
     if (must_split == SPLIT_NONE and current.ClosesScope() and
-        IsContainerOpening(current.matching_bracket.node) and
+        (IsContainerOpening(current.matching_bracket.node) or
+         subtypes.SUBSCRIPT_BRACKET in current.subtypes) and
         not self.stack[-1].split_before_closing_bracket):
       return False
 
@@ -257,21 +258,8 @@ class FormatDecisionState(object):
         style.Get('DEDENT_CLOSING_BRACKETS') or
         style.Get('INDENT_CLOSING_BRACKETS'))
     if current.ClosesScope():
-      if subtypes.SUBSCRIPT_BRACKET in current.subtypes:
-        return (SPLIT_HARD if previous.value == ',' and
-                not style.Get('DISABLE_ENDING_COMMA_HEURISTIC') and
-                (style.Get('SPLIT_BEFORE_CLOSING_BRACKET') or
-                 style.Get('INDENT_CLOSING_BRACKETS')) and
-                self.stack[-1].split_before_closing_bracket else SPLIT_NONE)
-      container = IsContainerOpening(current.matching_bracket.node)
-      if (previous.value == ',' and not container and
-          (current.value != ')' or
-           not _HasSingleComma(current.matching_bracket))):
-        return SPLIT_HARD
-      if _SeparateClosingBracket(current):
-        return (SPLIT_HARD if self.stack[-1].split_before_closing_bracket and
-                current.node_split_penalty != split_penalty.UNBREAKABLE else
-                SPLIT_NONE)
+      return (
+          SPLIT_HARD if self._ClosingBracketStartsLine(current) else SPLIT_NONE)
 
     split_first_argument = (
         style.Get('SPLIT_BEFORE_FIRST_ARGUMENT') and
@@ -388,7 +376,7 @@ class FormatDecisionState(object):
               previous.matching_bracket.next_token and
               (not opening.matching_bracket.next_token or
                opening.matching_bracket.next_token.value != '.') and
-              _ScopeHasNoCommas(previous)):
+              _ScopeHasNoCommas(previous, previous.matching_bracket)):
             # Don't split before the key if:
             #   - The dictionary fits on a line, and
             #   - The function call isn't part of a builder-style call and
@@ -620,6 +608,16 @@ class FormatDecisionState(object):
     current = self.next_token
     previous = current.previous_token
 
+    if (previous.OpensScope() or
+        (previous.is_comment and previous.previous_token is not None and
+         previous.previous_token.OpensScope())):
+      dedent = (
+          style.Get('CONTINUATION_INDENT_WIDTH'), 0
+      )[style.Get('INDENT_CLOSING_BRACKETS')]
+      self.stack[-1].closing_scope_indent = (
+          max(0, self.stack[-1].indent - dedent))
+      self.stack[-1].split_before_closing_bracket = True
+
     self.column = self._GetNewlineColumn()
 
     if not dry_run:
@@ -633,16 +631,6 @@ class FormatDecisionState(object):
     if not current.is_comment:
       self.stack[-1].last_space = self.column
     self.lowest_level_on_line = self.paren_level
-
-    if (previous.OpensScope() or
-        (previous.is_comment and previous.previous_token is not None and
-         previous.previous_token.OpensScope())):
-      dedent = (
-          style.Get('CONTINUATION_INDENT_WIDTH'), 0
-      )[style.Get('INDENT_CLOSING_BRACKETS')]
-      self.stack[-1].closing_scope_indent = (
-          max(0, self.stack[-1].indent - dedent))
-      self.stack[-1].split_before_closing_bracket = True
 
     # Calculate the split penalty.
     penalty = current.split_penalty
@@ -981,13 +969,14 @@ class FormatDecisionState(object):
         if subtypes.DICTIONARY_VALUE in current.subtypes:
           return top_of_stack.indent
 
-    if (not self.param_list_stack and _IsCompoundStatement(self.line.first) and
-        not (style.Get('DEDENT_CLOSING_BRACKETS') or
-             style.Get('INDENT_CLOSING_BRACKETS'))):
+    if (current.element and not self.param_list_stack and
+        _IsCompoundStatement(self.line.first)):
       token_indent = (
           len(self.line.first.whitespace_prefix.split('\n')[-1]) +
           style.Get('INDENT_WIDTH'))
-      if token_indent == top_of_stack.indent:
+      if (token_indent == top_of_stack.indent and
+          not self._ClosingBracketStartsLine(
+              current.element.opening_bracket.matching_bracket)):
         return token_indent + style.Get('CONTINUATION_INDENT_WIDTH')
 
     if (self.param_list_stack and
@@ -1000,6 +989,31 @@ class FormatDecisionState(object):
         return top_of_stack.indent + style.Get('CONTINUATION_INDENT_WIDTH')
 
     return cont_aligned_indent
+
+  def _ClosingBracketStartsLine(self, closing, level=-1):
+    """Return whether the closing bracket must be on its own line."""
+    trailing_comma = closing.previous_token.value == ','
+    if (closing.must_break_before or
+        trailing_comma and style.Get('SPLIT_ALL_COMMA_SEPARATED_VALUES')):
+      return True
+
+    split_after_opening = self.stack[level].split_before_closing_bracket
+    if subtypes.SUBSCRIPT_BRACKET in closing.subtypes:
+      return (split_after_opening and trailing_comma and
+              not style.Get('DISABLE_ENDING_COMMA_HEURISTIC') and
+              (style.Get('SPLIT_BEFORE_CLOSING_BRACKET') or
+               style.Get('INDENT_CLOSING_BRACKETS')))
+    opening = closing.matching_bracket
+    is_container = IsContainerOpening(opening.node)
+    if (trailing_comma and not is_container and
+        (closing.value != ')' or
+         not _ScopeHasNoCommas(opening, closing.previous_token))):
+      return True
+    return (split_after_opening and
+            closing.node_split_penalty != split_penalty.UNBREAKABLE and
+            (style.Get('DEDENT_CLOSING_BRACKETS') or
+             style.Get('INDENT_CLOSING_BRACKETS') or
+             (style.Get('SPLIT_BEFORE_CLOSING_BRACKET') and is_container)))
 
   def _FitsThroughClosingBrackets(self, end):
     """Include adjacent closing brackets and a trailing comma in the width."""
@@ -1019,8 +1033,7 @@ class FormatDecisionState(object):
       The last token that shares the line with the end token.
     """
     while end.next_token and end.next_token.ClosesScope():
-      if (self.stack[level].split_before_closing_bracket and
-          _SeparateClosingBracket(end.next_token)):
+      if self._ClosingBracketStartsLine(end.next_token, level):
         break
       end = end.next_token
       level -= 1
@@ -1256,13 +1269,6 @@ def _StartsComprehension(token):
           subtypes.COMP_EXPR not in token.previous_token.subtypes)
 
 
-def _SeparateClosingBracket(closing):
-  return (style.Get('DEDENT_CLOSING_BRACKETS') or
-          style.Get('INDENT_CLOSING_BRACKETS') or
-          (style.Get('SPLIT_BEFORE_CLOSING_BRACKET') and
-           IsContainerOpening(closing.matching_bracket.node)))
-
-
 def _FirstElementStartsLine(opening):
   """Return whether a line break always comes before the first element.
 
@@ -1337,23 +1343,10 @@ def _IsLastScopeInLine(current):
   return True
 
 
-def _HasSingleComma(token):
-  """Check for a single comma at this nesting level."""
-  close = token.matching_bracket
-  token = token.next_token
-  num_commas = 0
-  while token != close:
-    if token.value == ',':
-      num_commas += 1
-    token = token.matching_bracket if token.OpensScope() else token.next_token
-  return num_commas == 1
-
-
-def _ScopeHasNoCommas(token):
-  """Check if the scope has no commas."""
-  close = token.matching_bracket
-  token = token.next_token
-  while token != close:
+def _ScopeHasNoCommas(opening, end):
+  """Return whether there is no comma at this level before end."""
+  token = opening.next_token
+  while token != end:
     if token.value == ',':
       return False
     token = token.matching_bracket if token.OpensScope() else token.next_token
