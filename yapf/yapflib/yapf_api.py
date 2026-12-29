@@ -194,6 +194,9 @@ def FormatCode(unformatted_source,
     Tuple of (reformatted_source, changed). reformatted_source conforms to the
     desired formatting style. changed is True if the source changed.
   """
+  if not unformatted_source:
+    return '', False
+
   try:
     tree = pytree_utils.ParseCodeToTree(unformatted_source)
   except errors.PARSE_ERRORS as e:
@@ -237,7 +240,7 @@ def ReadFile(filename, logger=None):
       lines = fd.readlines()
 
     line_ending = file_resources.LineEnding(lines)
-    source = '\n'.join(line.rstrip('\r\n') for line in lines) + '\n'
+    source = ''.join(line.rstrip('\r\n') + '\n' for line in lines)
     return source, line_ending, encoding
   except IOError as e:  # pragma: no cover
     if logger:

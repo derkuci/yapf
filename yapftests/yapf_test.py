@@ -51,6 +51,10 @@ class FormatCodeTest(yapf_test_helper.YAPFTest):
     """)
     self._Check(unformatted_code, unformatted_code)
 
+  def testEmptyInput(self):
+    self.assertEqual(yapf_api.FormatCode(''), ('', False))
+    self.assertEqual(yapf_api.FormatCode('\n'), ('\n', False))
+
   def testContinuationKeepsStatementLayout(self):
     code = textwrap.dedent("""\
         if ready and \\
@@ -555,16 +559,14 @@ class CommandLineTest(yapf_test_helper.YAPFTest):
         reformatted_code = fd.read()
     self.assertEqual(reformatted_code, expected_formatted_code)
 
-  def testInPlaceReformattingEmpty(self):
-    unformatted_code = ''
-    expected_formatted_code = ''
-    with utils.TempFileContents(
-        self.test_tmpdir, unformatted_code, suffix='.py') as filepath:
-      p = subprocess.Popen(YAPF_BINARY + ['--in-place', filepath])
-      p.wait()
-      with io.open(filepath, mode='r', encoding='utf-8', newline='') as fd:
-        reformatted_code = fd.read()
-    self.assertEqual(reformatted_code, expected_formatted_code)
+  def testEmptyFile(self):
+    with utils.TempFileContents(self.test_tmpdir, '', suffix='.py') as filepath:
+      self.assertEqual(subprocess.check_output(YAPF_BINARY + [filepath]), b'')
+      subprocess.check_call(YAPF_BINARY + ['--in-place', filepath])
+      self.assertEqual(os.path.getsize(filepath), 0)
+
+  def testEmptyStdin(self):
+    self.assertEqual(subprocess.check_output(YAPF_BINARY, input=b''), b'')
 
   def testPrintModified(self):
     for unformatted_code, has_change in [('1==2', True), ('1 == 2', False)]:

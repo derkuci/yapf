@@ -106,14 +106,12 @@ def main(argv):
     if style_config is None and not args.no_local_style:
       style_config = file_resources.GetDefaultStyleForDir(os.getcwd())
 
-    source = [line.rstrip() for line in original_source]
-    source[0] = _removeBOM(source[0])
+    source = _removeBOM('\n'.join(original_source))
+    if source:
+      source = source.rstrip().replace('\r\n', '\n') + '\n'
 
     reformatted_source, _ = yapf_api.FormatCode(
-        str('\n'.join(source).replace('\r\n', '\n') + '\n'),
-        filename='<stdin>',
-        style_config=style_config,
-        lines=lines)
+        source, filename='<stdin>', style_config=style_config, lines=lines)
 
     file_resources.WriteReformattedCode('<stdout>', reformatted_source)
     return 0
