@@ -1225,6 +1225,11 @@ class FormatDecisionState(object):
 
     Breaking after the opener must save more than half the indentation
     that the break would add relative to the line containing the opener.
+
+    In the header of a compound statement, the break counts as indenting past
+    the body even if the closing bracket goes on its own line. The elements
+    then share a column with the body, which makes the header harder to tell
+    apart from it, so the break has to save more.
     """
     if not (IsContainerOpening(opening.node) and
             HasContainerElements(opening.node)):
