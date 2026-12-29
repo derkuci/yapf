@@ -28,7 +28,6 @@ If no filenames are specified, YAPF reads the code from stdin.
 
 import argparse
 import codecs
-import io
 import logging
 import os
 import sys
@@ -38,11 +37,6 @@ from yapf.yapflib import errors
 from yapf.yapflib import file_resources
 from yapf.yapflib import style
 from yapf.yapflib import yapf_api
-
-
-def _raw_input():
-  wrapper = io.TextIOWrapper(sys.stdin.buffer, encoding='utf-8')
-  return wrapper.buffer.raw.readall().decode('utf-8')
 
 
 def _removeBOM(source):
@@ -86,34 +80,19 @@ def main(argv):
       parser.error('cannot use --in-place or --diff flags when reading '
                    'from stdin')
 
-    original_source = []
-    while True:
-      # Test that sys.stdin has the "closed" attribute. When using pytest, it
-      # co-opts sys.stdin, which makes the "main_tests.py" fail. This is gross.
-      if hasattr(sys.stdin, 'closed') and sys.stdin.closed:
-        break
-      try:
-        # Use 'raw_input' instead of 'sys.stdin.read', because otherwise the
-        # user will need to hit 'Ctrl-D' more than once if they're inputting
-        # the program by hand. 'raw_input' throws an EOFError exception if
-        # 'Ctrl-D' is pressed, which makes it easy to bail out of this loop.
-        original_source.append(_raw_input())
-      except EOFError:
-        break
-      except KeyboardInterrupt:
-        return 1
+    try:
+      source = _removeBOM(sys.stdin.buffer.read().decode('utf-8'))
+    except KeyboardInterrupt:
+      return 1
 
     if style_config is None and not args.no_local_style:
       style_config = file_resources.GetDefaultStyleForDir(os.getcwd())
 
-    source = [line.rstrip() for line in original_source]
-    source[0] = _removeBOM(source[0])
+    if source:
+      source = source.rstrip().replace('\r\n', '\n') + '\n'
 
     reformatted_source, _ = yapf_api.FormatCode(
-        str('\n'.join(source).replace('\r\n', '\n') + '\n'),
-        filename='<stdin>',
-        style_config=style_config,
-        lines=lines)
+        source, filename='<stdin>', style_config=style_config, lines=lines)
 
     file_resources.WriteReformattedCode('<stdout>', reformatted_source)
     return 0

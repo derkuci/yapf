@@ -17,7 +17,9 @@
 import sys
 import unittest
 from contextlib import contextmanager
+from io import BytesIO
 from io import StringIO
+from io import TextIOWrapper
 
 import yapf
 
@@ -67,22 +69,13 @@ def captured_output():
 
 @contextmanager
 def patched_input(code):
-  """Monkey patch code as though it were coming from stdin."""
-
-  def lines():
-    for line in code.splitlines():
-      yield line
-    raise EOFError()
-
-  def patch_raw_input(lines=lines()):
-    return next(lines)
-
+  """Supply code as though it were coming from stdin."""
+  old_in = sys.stdin
   try:
-    orig_raw_import = yapf._raw_input
-    yapf._raw_input = patch_raw_input
+    sys.stdin = TextIOWrapper(BytesIO(code.encode('utf-8')), encoding='utf-8')
     yield
   finally:
-    yapf._raw_input = orig_raw_import
+    sys.stdin = old_in
 
 
 class RunMainTest(yapf_test_helper.YAPFTest):
@@ -121,6 +114,15 @@ class MainTest(yapf_test_helper.YAPFTest):
         ret = yapf.main(['-', '--style=yapf'])
         self.assertEqual(ret, 0)
         self.assertEqual(out.getvalue(), yapf_code)
+
+  def testInputWithWindowsLineEndings(self):
+    code = 'x = """a  \r\nb"""  \r\ny = 1 + \\\r\n    2\r\n'
+    expected_code = 'x = """a  \nb"""\ny = 1 + \\\n    2\n'
+    with patched_input(code):
+      with captured_output() as (out, _):
+        ret = yapf.main([])
+        self.assertEqual(ret, 0)
+        self.assertEqual(out.getvalue(), expected_code)
 
   def testEchoBadInput(self):
     bad_syntax = '  a = 1\n'
