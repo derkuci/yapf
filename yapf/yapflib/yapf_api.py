@@ -240,7 +240,7 @@ def ReadFile(filename, logger=None):
       lines = fd.readlines()
 
     line_ending = file_resources.LineEnding(lines)
-    source = ''.join(line.rstrip('\r\n') + '\n' for line in lines)
+    source = '\n'.join([line.rstrip('\r\n') for line in lines] + [''])
     return source, line_ending, encoding
   except IOError as e:  # pragma: no cover
     if logger:
