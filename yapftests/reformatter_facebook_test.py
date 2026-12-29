@@ -218,6 +218,7 @@ class TestsForFacebookStyle(yapf_test_helper.YAPFTest):
                 def baz(cls, clues_list, effect, constraints, constraint_manager):
                     if clues_lists:
                        return cls.single_constraint_not(clues_lists, effect, constraints[0], constraint_manager)
+                    clue, second_clue = clues_list['first_key'], clues_list['second_key']
 
     """)  # noqa
     expected_formatted_code = textwrap.dedent("""\
@@ -229,6 +230,8 @@ class TestsForFacebookStyle(yapf_test_helper.YAPFTest):
                         return cls.single_constraint_not(
                             clues_lists, effect, constraints[0], constraint_manager
                         )
+                    clue, second_clue = clues_list['first_key'], clues_list[
+                        'second_key']
     """)  # noqa
     llines = yapf_test_helper.ParseAndUnwrap(unformatted_code)
     self.assertCodeEqual(expected_formatted_code, reformatter.Reformat(llines))
@@ -413,10 +416,16 @@ class TestsForFacebookStyle(yapf_test_helper.YAPFTest):
 
   def testIfStmtClosingBracket(self):
     unformatted_code = textwrap.dedent("""\
+        if flags[  # note
+            'enabled']:
+            return True
         if (isinstance(value  , (StopIteration  , StopAsyncIteration  )) and exc.__cause__ is value_asdfasdfasdfasdfsafsafsafdasfasdfs):
             return False
     """)  # noqa
     expected_formatted_code = textwrap.dedent("""\
+        if flags[  # note
+                'enabled']:
+            return True
         if (
             isinstance(value, (StopIteration, StopAsyncIteration)) and
             exc.__cause__ is value_asdfasdfasdfasdfsafsafsafdasfasdfs

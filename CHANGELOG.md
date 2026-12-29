@@ -15,14 +15,37 @@
 - Wrap the bases of a class like the arguments of a call. A base such as
   `Base[Key, Value]` stays whole when it fits on its own line, and the options
   for argument lists apply.
+- Prefer splitting the value of an assignment over splitting its target or
+  annotation, as in `table[row, column] = f(` and `names: Dict[str, int] = f(`.
+- Prefer splitting the arguments of a call over splitting a subscript before it,
+  as in `table[row, column].append(`. Wrap a call after `await` like other calls.
+- Keep `if` with the start of a comprehension filter and wrap long conditions
+  like other expressions.
+- Charge the same for a closing bracket on its own line with and without a comma
+  before it. A tuple with one element now stays whole in
+  `(x,) if condition else (x, y)` when the longer one can split.
+- Keep the closing bracket of a subscript with its content unless there is a line
+  break after the opening bracket, as for containers. This affects styles that
+  dedent or indent closing brackets.
+- Treat `async` and `await` as reserved keywords everywhere, as in Python 3.7+.
+  This allows asynchronous generator expressions outside `async def`.
 - Write the star of an exception group next to `except`, as in `except* A:`.
 ### Fixed
+- Indent the elements in the header of a compound statement by where the closing
+  bracket goes. They are indented past the body of the statement, unless the
+  closing bracket is on its own line and separates them from the body. Before,
+  elements starting with a bracket could line up with the body in either case.
+- Keep empty brackets together when they end in the last column.
+- Align comments before the first `case` with the other cases and indent
+  hanging lines in a `case` header past its body.
 - Accept `match` and `case` as names wherever they are not keywords, and parse
   files with many `match` statements quickly.
 - Do not add a blank line after a string with a backslash continuation, and leave
   such a string untouched where formatting is disabled.
 - Keep a comment on the last line of a string that spans lines. Format such a
   string with `--lines` when any of its lines is in the range.
+- Align trailing comments using the last line of a multiline string when
+  `SPACES_BEFORE_COMMENT` lists alignment columns.
 - With `SPLIT_ARGUMENTS_WHEN_COMMA_TERMINATED`, put every argument on its own
   line, including one that starts with a bracket or has a comment after it, and
   keep the parameters of a `lambda` together. The last comma in a tuple or an
@@ -30,7 +53,18 @@
 - Accept any expression after a star in a subscript, as in `a[*b or c]`.
 - Accept a star on the right of an augmented assignment, as in `x += *a, b`.
 - Do not split between `**` and the name after it, as in `f(**kwargs)`.
-- Do not hang when a line with only a backslash follows a comment.
+- Do not add a space between a unary operator and any operand, as in `-await x`
+  and `-True`.
+- Keep a line containing only a backslash. Between statements it is not indented,
+  so that it does not affect the indentation of the code after it. After a
+  comment or at the start of an indented block such a line caused a crash, an
+  endless loop or invalid code.
+- Keep the layout of a whole statement with a backslash continuation, including
+  its semicolons, its brackets and a suite on the same line as its header.
+- Do not add spaces to dictionaries where formatting is disabled.
+- Report the location and token of a parser error instead of raising
+  `IndexError`.
+- Accept Unicode identifiers such as decomposed accented names and `℘`.
 - Do not use a cached grammar of another build with the same version.
 
 ## (2612.3) UNRELEASED

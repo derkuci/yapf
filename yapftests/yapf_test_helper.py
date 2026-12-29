@@ -76,11 +76,11 @@ def ParseAndUnwrap(code, dumptree=False):
   """
   tree = pytree_utils.ParseCodeToTree(code)
   comment_splicer.SpliceComments(tree)
-  continuation_splicer.SpliceContinuations(tree)
   subtype_assigner.AssignSubtypes(tree)
   identify_container.IdentifyContainers(tree)
   split_penalty.ComputeSplitPenalties(tree)
   blank_line_calculator.CalculateBlankLines(tree)
+  continuation_splicer.SpliceContinuations(tree)
 
   if dumptree:
     pytree_visitor.DumpPyTree(tree, target_stream=sys.stderr)

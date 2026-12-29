@@ -109,16 +109,11 @@ def main(argv):
     source = [line.rstrip() for line in original_source]
     source[0] = _removeBOM(source[0])
 
-    try:
-      reformatted_source, _ = yapf_api.FormatCode(
-          str('\n'.join(source).replace('\r\n', '\n') + '\n'),
-          filename='<stdin>',
-          style_config=style_config,
-          lines=lines)
-    except errors.YapfError:
-      raise
-    except Exception as e:
-      raise errors.YapfError(errors.FormatErrorMsg(e))
+    reformatted_source, _ = yapf_api.FormatCode(
+        str('\n'.join(source).replace('\r\n', '\n') + '\n'),
+        filename='<stdin>',
+        style_config=style_config,
+        lines=lines)
 
     file_resources.WriteReformattedCode('<stdout>', reformatted_source)
     return 0
@@ -242,10 +237,11 @@ def _FormatFile(filename,
         lines=lines,
         print_diff=print_diff,
         logger=logging.warning)
-  except errors.YapfError:
-    raise
-  except Exception as e:
-    raise errors.YapfError(errors.FormatErrorMsg(e))
+  except SyntaxError as e:
+    e.filename = filename
+    raise errors.YapfError(errors.FormatErrorMsg(e)) from e
+  except (OSError, UnicodeDecodeError) as e:
+    raise errors.YapfError(str(e)) from e
 
   if not in_place and not quiet and reformatted_code:
     file_resources.WriteReformattedCode(filename, reformatted_code, encoding,

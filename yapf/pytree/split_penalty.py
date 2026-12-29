@@ -289,18 +289,20 @@ class _SplitPenaltyAssigner(pytree_visitor.PyTreeVisitor):
     self.DefaultNodeVisit(node)
 
   def Visit_power(self, node):  # pylint: disable=invalid-name,missing-docstring
-    # power ::= atom trailer* ['**' factor]
+    # power ::= ['await'] atom trailer* ['**' factor]
     self.DefaultNodeVisit(node)
+    children = node.children
+    if children[0].type == grammar_token.AWAIT:
+      children = children[1:]
 
     # When atom is followed by a trailer, we can not break between them.
     # E.g. arr[idx] - no break allowed between 'arr' and '['.
-    if (len(node.children) > 1 and
-        pytree_utils.NodeName(node.children[1]) == 'trailer'):
+    if (len(children) > 1 and pytree_utils.NodeName(children[1]) == 'trailer'):
       # children[1] itself is a whole trailer: we don't want to
       # mark all of it as unbreakable, only its first token: (, [ or .
-      first = pytree_utils.FirstLeafNode(node.children[1])
+      first = pytree_utils.FirstLeafNode(children[1])
       if first.value != '.':
-        _SetUnbreakable(node.children[1].children[0])
+        _SetUnbreakable(children[1].children[0])
 
       # A special case when there are more trailers in the sequence. Given:
       #   atom tr1 tr2
@@ -309,14 +311,14 @@ class _SplitPenaltyAssigner(pytree_visitor.PyTreeVisitor):
       # We can't put breaks between either of the '.', '(', or '[' and the names
       # *preceding* them.
       prev_trailer_idx = 1
-      while prev_trailer_idx < len(node.children) - 1:
+      while prev_trailer_idx < len(children) - 1:
         cur_trailer_idx = prev_trailer_idx + 1
-        cur_trailer = node.children[cur_trailer_idx]
+        cur_trailer = children[cur_trailer_idx]
         if pytree_utils.NodeName(cur_trailer) != 'trailer':
           break
 
         # Now we know we have two trailers one after the other
-        prev_trailer = node.children[prev_trailer_idx]
+        prev_trailer = children[prev_trailer_idx]
         if prev_trailer.children[-1].value != ')':
           # Set the previous node unbreakable if it's not a function call:
           #   atom tr1() tr2
@@ -330,7 +332,7 @@ class _SplitPenaltyAssigner(pytree_visitor.PyTreeVisitor):
     # takes care of the special case of:
     #   atom tr1 tr2 ... trn
     # where the 'tr#' are trailers that may end in a ')'.
-    for trailer in node.children[1:]:
+    for trailer in children[1:]:
       if pytree_utils.NodeName(trailer) != 'trailer':
         break
       if trailer.children[0].value in '([':
@@ -358,6 +360,30 @@ class _SplitPenaltyAssigner(pytree_visitor.PyTreeVisitor):
           # split the two.
           _SetStronglyConnected(trailer.children[-1])
 
+    # Prefer splitting the last arguments or subscript over the subscripts
+    # before them, as in: table[row, column].append(value)
+    trailers = [
+        child for child in children
+        if pytree_utils.NodeName(child) == 'trailer' and len(child.children) > 2
+    ]
+    for trailer in trailers[:-1]:
+      if trailer.children[0].value == '[':
+        _AddContainerPenalty(trailer.children[0],
+                             pytree_utils.FirstLeafNode(node), CONNECTED)
+
+  def Visit_expr_stmt(self, node):  # pylint: disable=invalid-name
+    # expr_stmt ::= testlist_star_expr (annassign |
+    #               augassign (yield_expr | testlist_star_expr) |
+    #               ('=' (yield_expr | testlist_star_expr))*)
+    self.DefaultNodeVisit(node)
+    for target in node.children[:-1]:
+      _SetTargetPenalty(target, pytree_utils.FirstLeafNode(target))
+
+  def Visit_annassign(self, node):  # pylint: disable=invalid-name
+    # annassign ::= ':' test ['=' (yield_expr | testlist_star_expr)]
+    self.DefaultNodeVisit(node)
+    _SetTargetPenalty(node.children[1], pytree_utils.FirstLeafNode(node.parent))
+
   def Visit_subscriptlist(self, node):  # pylint: disable=invalid-name
     # subscriptlist ::= (subscript|star_test) (',' (subscript|star_test))* [',']
     self.DefaultNodeVisit(node)
@@ -383,7 +409,7 @@ class _SplitPenaltyAssigner(pytree_visitor.PyTreeVisitor):
         first = pytree_utils.FirstLeafNode(iterable)
         _RecAnnotate(first, pytree_utils.Annotation.SPLIT_PENALTY, CONNECTED)
         pytree_utils.SetNodeAnnotation(
-            first, pytree_utils.Annotation.COMPREHENSION_ITERABLE_END,
+            first, pytree_utils.Annotation.COMPREHENSION_CLAUSE_END,
             pytree_utils.LastLeafNode(iterable))
         break
     self.DefaultNodeVisit(node)
@@ -396,7 +422,11 @@ class _SplitPenaltyAssigner(pytree_visitor.PyTreeVisitor):
     # comp_if ::= 'if' old_test [comp_iter]
     _SetSplitPenalty(node.children[0],
                      style.Get('SPLIT_PENALTY_BEFORE_IF_EXPR'))
-    _SetStronglyConnected(node.children[1])
+    condition = node.children[1]
+    _SetStronglyConnected(pytree_utils.FirstLeafNode(condition))
+    pytree_utils.SetNodeAnnotation(
+        node.children[0], pytree_utils.Annotation.COMPREHENSION_CLAUSE_END,
+        pytree_utils.LastLeafNode(condition))
     self.DefaultNodeVisit(node)
 
   def Visit_old_comp_if(self, node):  # pylint: disable=invalid-name
@@ -620,13 +650,28 @@ def _IncreasePenalty(node, amt):
         if generator or (name == 'atom' and
                          pytree_utils.IsContainerOpening(child.children[0])):
           child = child.children[0]
-          annotation = pytree_utils.Annotation.CONTAINER_PENALTIES
-          penalties = pytree_utils.GetNodeAnnotation(child, annotation, [])
-          penalties.append((first_child_leaf, amt))
-          pytree_utils.SetNodeAnnotation(child, annotation, penalties)
+          _AddContainerPenalty(child, first_child_leaf, amt)
         RecExpression(child, first_child_leaf)
 
   RecExpression(node, pytree_utils.FirstLeafNode(node))
+
+
+def _SetTargetPenalty(node, first):
+  """Charge once for splitting a target or its annotation, not the value."""
+  if pytree_utils.NodeName(node) in {'atom', 'trailer'}:
+    if len(node.children) > 2:
+      _AddContainerPenalty(node.children[0], first, CONNECTED)
+    return
+  for child in node.children:
+    _SetTargetPenalty(child, first)
+
+
+def _AddContainerPenalty(opening, first, amt):
+  """Record a penalty for the first split inside the brackets."""
+  annotation = pytree_utils.Annotation.CONTAINER_PENALTIES
+  penalties = pytree_utils.GetNodeAnnotation(opening, annotation, [])
+  penalties.append((first, amt))
+  pytree_utils.SetNodeAnnotation(opening, annotation, penalties)
 
 
 def _FollowsComma(leaf):

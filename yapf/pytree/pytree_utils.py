@@ -43,7 +43,7 @@ NONSEMANTIC_TOKENS = frozenset(['DEDENT', 'INDENT', 'NEWLINE', 'ENDMARKER'])
 class Annotation(object):
   """Annotation names associated with pytrees."""
   CHILD_INDENT = 'child_indent'
-  COMPREHENSION_ITERABLE_END = 'comprehension_iterable_end'
+  COMPREHENSION_CLAUSE_END = 'comprehension_clause_end'
   CONTAINER_PENALTIES = 'container_penalties'
   NEWLINES = 'newlines'
   MUST_SPLIT = 'must_split'
@@ -172,7 +172,10 @@ def ParseCodeToTree(code):
     tree = parser_driver.parse_string(code, debug=False)
   except parse.ParseError:
     # Raise a syntax error if the code is invalid python syntax.
-    ast.parse(code)
+    try:
+      ast.parse(code)
+    except ValueError as error:
+      raise SyntaxError(str(error)) from error
     raise
   return _WrapEndMarker(tree)
 

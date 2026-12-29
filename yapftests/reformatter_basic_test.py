@@ -1368,10 +1368,11 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
     llines = yapf_test_helper.ParseAndUnwrap(code)
     self.assertCodeEqual(code, reformatter.Reformat(llines))
 
-  def testNoSpaceBetweenUnaryOpAndOpeningParen(self):
+  def testNoSpaceAfterUnaryOperator(self):
     code = textwrap.dedent("""\
         if ~(a or b):
           pass
+        x = [-True, -[a], -await b, not True, 2**-True]
     """)
     llines = yapf_test_helper.ParseAndUnwrap(code)
     self.assertCodeEqual(code, reformatter.Reformat(llines))
@@ -1640,6 +1641,9 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
                   #c1
                   key2=arg)\\
                         .fn3()
+          result = (arg \\
+                    # offset
+                    + 1)
     """)
     llines = yapf_test_helper.ParseAndUnwrap(code)
     self.assertCodeEqual(code, reformatter.Reformat(llines))
@@ -1654,7 +1658,7 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
     self.assertCodeEqual(code, reformatter.Reformat(llines))
 
   def testContinuationMarkerAfterComment(self):
-    unformatted_code = textwrap.dedent("""\
+    code = textwrap.dedent("""\
         # one
         \\
         x = [
@@ -1663,13 +1667,29 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
             b,
         ]
     """)
-    expected_formatted_code = textwrap.dedent("""\
-        # one
+    llines = yapf_test_helper.ParseAndUnwrap(code)
+    self.assertCodeEqual(code, reformatter.Reformat(llines))
 
-        x = [
-            a,  # two
-            b,
-        ]
+  def testContinuationBetweenBlockComments(self):
+    unformatted_code = textwrap.dedent("""\
+        if ready:
+          # first
+            \\
+          # second
+          run()
+        \\
+          # third
+        stop()
+    """)
+    expected_formatted_code = textwrap.dedent("""\
+        if ready:
+          # first
+        \\
+          # second
+          run()
+        \\
+          # third
+        stop()
     """)
     llines = yapf_test_helper.ParseAndUnwrap(unformatted_code)
     self.assertCodeEqual(expected_formatted_code, reformatter.Reformat(llines))
@@ -1689,6 +1709,8 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
             'output_dirs', [],
             'Lorem ipsum dolor sit amet, consetetur adipiscing elit. Donec a diam lectus. '
             'Sed sit amet ipsum mauris. Maecenas congue.')
+        first_long_name = convert_to_text(
+            'The brackets after this description end in the exact last column.').strip()
     """)  # noqa
     llines = yapf_test_helper.ParseAndUnwrap(code)
     self.assertCodeEqual(code, reformatter.Reformat(llines))
@@ -1861,6 +1883,39 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
                 remote_checksum = self.get_checksum(conn, tmp, dest, inject,
                                                     not directory_prepended, source)
     """)  # noqa
+    llines = yapf_test_helper.ParseAndUnwrap(code)
+    self.assertCodeEqual(code, reformatter.Reformat(llines))
+
+  def testKeepTargetsAndSubscriptsWhole(self):
+    unformatted_code = textwrap.dedent("""\
+        table[row, 0], table[row, 1] = convert_to_text(maximum(values[row] + offset, limit))
+        (first_name, second_name, last_name) = [name.strip() for name in names.split(separator)]
+        names: Dict[str, int] = convert_to_text(maximum(values[row] + offset, limit), row)
+        table[row_name, column_name].append(convert_to_text(values[row_name] + last_offset))
+        await table[(row, column)].append(convert_to_text(maximum(values[row], limit), row))
+    """)  # noqa
+    expected_formatted_code = textwrap.dedent("""\
+        table[row, 0], table[row, 1] = convert_to_text(
+            maximum(values[row] + offset, limit))
+        (first_name, second_name, last_name) = [
+            name.strip() for name in names.split(separator)
+        ]
+        names: Dict[str, int] = convert_to_text(
+            maximum(values[row] + offset, limit), row)
+        table[row_name, column_name].append(
+            convert_to_text(values[row_name] + last_offset))
+        await table[(row, column)].append(
+            convert_to_text(maximum(values[row], limit), row))
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(unformatted_code)
+    self.assertCodeEqual(expected_formatted_code, reformatter.Reformat(llines))
+
+  def testKeepSingleElementTupleWhole(self):
+    code = textwrap.dedent("""\
+        names = ('first_name',) if kind == KIND_WITH_ONLY_ONE_NAME else (
+            'first_name', 'last_name'
+        )
+    """)
     llines = yapf_test_helper.ParseAndUnwrap(code)
     self.assertCodeEqual(code, reformatter.Reformat(llines))
 
@@ -2918,6 +2973,20 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
     llines = yapf_test_helper.ParseAndUnwrap(unformatted_code)
     self.assertCodeEqual(expected_code, reformatter.Reformat(llines))
 
+    self.addCleanup(style.SetGlobalStyle, style.CreateYapfStyle())
+    code = 'result = table[first_row, second_column,]\n'
+    expected = 'result = table[\n    first_row,\n    second_column,]\n'
+    for option, value in [
+        ('SPLIT_BEFORE_CLOSING_BRACKET', False),
+        ('DISABLE_ENDING_COMMA_HEURISTIC', True)
+    ]:
+      config = style.CreateYapfStyle()
+      config['COLUMN_LIMIT'] = 28
+      config[option] = value
+      style.SetGlobalStyle(config)
+      llines = yapf_test_helper.ParseAndUnwrap(code)
+      self.assertCodeEqual(expected, reformatter.Reformat(llines))
+
   def testListWithFunctionCalls(self):
     unformatted_code = textwrap.dedent("""\
         def foo():
@@ -3385,11 +3454,18 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
     style.SetGlobalStyle(config)
     code = textwrap.dedent("""\
         class SubclassTable(BaseTable[Key, Value]): pass
+        class Row(namedtuple('Row', ['key', 'value', 'time'])): pass
         class Table(Mixin, Base[Key, Value], metaclass=Meta): pass
     """)
     expected = textwrap.dedent("""\
         class SubclassTable(
                 BaseTable[Key, Value]):
+            pass
+
+
+        class Row(namedtuple(
+                'Row',
+                ['key', 'value', 'time'])):
             pass
 
 
@@ -3406,6 +3482,13 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
     expected = textwrap.dedent("""\
         class SubclassTable(
                 BaseTable[Key, Value]):
+            pass
+
+
+        class Row(
+                namedtuple(
+                    'Row',
+                    ['key', 'value', 'time'])):
             pass
 
 
@@ -3504,6 +3587,50 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
             if offset is not None
             for num in range(offset + lower,
                              offset + upper)
+        ]
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(code)
+    self.assertCodeEqual(expected, reformatter.Reformat(llines))
+
+  def testComprehensionFilterWrapping(self):
+    """Keep a filter together or wrap its condition like an expression."""
+    self.addCleanup(style.SetGlobalStyle, style.CreateYapfStyle())
+    config = style.CreateYapfStyle()
+    config['COLUMN_LIMIT'] = 40
+    config['SPLIT_PENALTY_BEFORE_IF_EXPR'] = 30
+    style.SetGlobalStyle(config)
+    code = textwrap.dedent("""\
+        visible = [item for item in items if not (item.hidden or item.disabled)]
+        items = [item for item in data if item.is_valid
+                 if matches(item.width * scale, limit)]
+        allowed = [item for item in items if permitted(item, group)]
+        names = [x for x in rows if x.ok and (x.red or x.blue)]
+        colors = [x for x in rows if x not in ['alpha', 'beta', 'gamma']]
+    """)
+    expected = textwrap.dedent("""\
+        visible = [
+            item for item in items if not (
+                item.hidden or item.disabled)
+        ]
+        items = [
+            item for item in data
+            if item.is_valid
+            if matches(item.width * scale,
+                       limit)
+        ]
+        allowed = [
+            item for item in items
+            if permitted(item, group)
+        ]
+        names = [
+            x for x in rows
+            if x.ok and (x.red or x.blue)
+        ]
+        colors = [
+            x for x in rows
+            if x not in [
+                'alpha', 'beta', 'gamma'
+            ]
         ]
     """)
     llines = yapf_test_helper.ParseAndUnwrap(code)

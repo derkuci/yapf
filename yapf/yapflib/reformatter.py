@@ -24,12 +24,9 @@ import heapq
 import operator
 import re
 
-from yapf_third_party._ylib2to3 import pytree
 from yapf_third_party._ylib2to3.pgen2 import token
 
-from yapf.pytree import pytree_utils
 from yapf.yapflib import format_decision_state
-from yapf.yapflib import format_token
 from yapf.yapflib import line_joiner
 from yapf.yapflib import style
 
@@ -49,7 +46,7 @@ def Reformat(llines, lines=None):
   prev_line = None  # The previous line.
   indent_width = style.Get('INDENT_WIDTH')
 
-  for lline in _SingleOrMergedLines(llines):
+  for lline in _SingleOrMergedLines(_SplitSemicolons(llines)):
     first_token = lline.first
     _FormatFirstToken(first_token, lline.depth, prev_line, final_lines)
 
@@ -70,7 +67,7 @@ def Reformat(llines, lines=None):
       if any(tok.is_comment for tok in lline.tokens):
         _RetainVerticalSpacingBeforeComments(lline)
 
-    if lline.disable or _LineHasContinuationMarkers(lline):
+    if lline.is_verbatim:
       _RetainHorizontalSpacing(lline)
       _RetainRequiredVerticalSpacing(lline, prev_line, lines)
       _EmitLineUnformatted(state)
@@ -115,7 +112,7 @@ def _RetainRequiredVerticalSpacing(cur_line, prev_line, lines):
   if prev_line is not None:
     prev_tok = prev_line.last
 
-  if cur_line.disable:
+  if cur_line.is_verbatim:
     # After the first token we are acting on a single line. So if it is
     # disabled we must not reformat.
     lines = set()
@@ -140,7 +137,7 @@ def _RetainRequiredVerticalSpacingBetweenTokens(cur_tok, prev_tok, lines):
   else:
     cur_lineno = cur_tok.lineno
 
-  if not prev_tok.is_comment and prev_tok.value.endswith('\\'):
+  if prev_tok.is_continuation:
     prev_lineno += prev_tok.value.count('\n')
 
   required_newlines = cur_lineno - prev_lineno
@@ -223,11 +220,6 @@ def _LineContainsPylintDisableLineTooLong(line):
   return re.search(r'\bpylint:\s+disable=line-too-long\b', line.last.value)
 
 
-def _LineHasContinuationMarkers(line):
-  """Return true if the line has continuation markers in it."""
-  return any(tok.is_continuation for tok in line.tokens)
-
-
 def _CanPlaceOnSingleLine(line):
   """Determine if the logical line can go on a single line.
 
@@ -288,12 +280,12 @@ def _AlignTrailingComments(final_lines):
              ):
             break
 
-          if this_line.disable:
+          if this_line.is_verbatim:
             all_pc_line_lengths.append([])
             continue
 
           # Calculate the length of each line in this logical line.
-          line_content = ''
+          line_length = 0
           pc_line_lengths = []
 
           for line_tok in this_line.tokens:
@@ -301,15 +293,16 @@ def _AlignTrailingComments(final_lines):
 
             newline_index = whitespace_prefix.rfind('\n')
             if newline_index != -1:
-              max_line_length = max(max_line_length, len(line_content))
-              line_content = ''
-
+              max_line_length = max(max_line_length, line_length)
+              line_length = 0
               whitespace_prefix = whitespace_prefix[newline_index + 1:]
 
             if line_tok.is_comment:
-              pc_line_lengths.append(len(line_content))
+              pc_line_lengths.append(line_length)
+            elif line_tok.end_lineno > line_tok.lineno:
+              line_length = line_tok.end_column
             else:
-              line_content += '{}{}'.format(whitespace_prefix, line_tok.value)
+              line_length += len(whitespace_prefix) + len(line_tok.value)
 
           if pc_line_lengths:
             max_line_length = max(max_line_length, max(pc_line_lengths))
@@ -390,14 +383,17 @@ def _FormatFinalLines(final_lines):
       if not tok.is_pseudo:
         formatted_line.append(tok.formatted_whitespace_prefix)
         formatted_line.append(tok.value)
-      elif (not tok.next_token.whitespace_prefix.startswith('\n') and
-            not tok.next_token.whitespace_prefix.startswith(' ')):
+      elif (not line.is_verbatim and
+            not tok.next_token.whitespace_prefix.startswith(('\n', ' '))):
         if (tok.previous_token.value == ':' or
             tok.next_token.value not in ',}])'):
           formatted_line.append(' ')
 
     formatted_code.append(''.join(formatted_line))
 
+  if final_lines and final_lines[-1].last.value.split('\n')[-1].strip() == '\\':
+    # Keep the empty line that a backslash at the end of the file leads to.
+    formatted_code.append('\n')
   return ''.join(formatted_code) + '\n'
 
 
@@ -842,6 +838,23 @@ def _CalculateNumberOfNewlines(first_token, indent_depth, prev_line,
   return NO_BLANK_LINES
 
 
+def _SplitSemicolons(lines):
+  """Split lines at semicolons, except in those that keep their layout.
+
+  A suite on the same line as the end of its header is part of that line.
+  """
+  res = []
+  for line in lines:
+    if (res and (res[-1].is_verbatim or line.is_verbatim) and
+        res[-1].last.end_lineno == line.lineno):
+      res[-1].disable = res[-1].disable or line.disable
+      for tok in line.tokens:
+        res[-1].AppendToken(tok)
+    else:
+      res.extend(line.Split())
+  return res
+
+
 def _SingleOrMergedLines(lines):
   """Generate the lines we want to format.
 
@@ -855,23 +868,8 @@ def _SingleOrMergedLines(lines):
   index = 0
   last_was_merged = False
   while index < len(lines):
-    if lines[index].disable:
-      line = lines[index]
-      index += 1
-      while index < len(lines):
-        column = line.last.column + 2
-        if lines[index].lineno != line.lineno:
-          break
-        if line.last.value != ':':
-          leaf = pytree.Leaf(
-              type=token.SEMI, value=';', context=('', (line.lineno, column)))
-          line.AppendToken(
-              format_token.FormatToken(leaf, pytree_utils.NodeName(leaf)))
-        for tok in lines[index].tokens:
-          line.AppendToken(tok)
-        index += 1
-      yield line
-    elif line_joiner.CanMergeMultipleLines(lines[index:], last_was_merged):
+    if not lines[index].is_verbatim and line_joiner.CanMergeMultipleLines(
+        lines[index:], last_was_merged):
       # TODO(morbo): This splice is potentially very slow. Come up with a more
       # performance-friendly way of determining if two lines can be merged.
       next_line = lines[index + 1]
