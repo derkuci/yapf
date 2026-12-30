@@ -234,6 +234,10 @@ class _SubtypeAssigner(pytree_visitor.PyTreeVisitor):
       if isinstance(child, pytree.Leaf) and child.value in '[]':
         _AppendTokenSubtype(child, subtypes.SUBSCRIPT_BRACKET)
 
+  def Visit_subscriptlist(self, node):  # pylint: disable=invalid-name
+    # subscriptlist ::= (subscript|star_test) (',' (subscript|star_test))* [',']
+    self.Visit_subscript(node)
+
   def Visit_subscript(self, node):  # pylint: disable=invalid-name
     # subscript ::= test [':=' test] | [test] ':' [test] [sliceop]
     for child in node.children:

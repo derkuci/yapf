@@ -1239,6 +1239,20 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
     llines = yapf_test_helper.ParseAndUnwrap(unformatted_code)
     self.assertCodeEqual(expected_formatted_code, reformatter.Reformat(llines))
 
+  def testCommaBeforeColon(self):
+    unformatted_code = textwrap.dedent("""\
+        first = lambda x, y, : x
+        for row in rows, columns, :
+          total += table[row,:,  1, :]
+    """)
+    expected_formatted_code = textwrap.dedent("""\
+        first = lambda x, y,: x
+        for row in rows, columns,:
+          total += table[row, :, 1, :]
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(unformatted_code)
+    self.assertCodeEqual(expected_formatted_code, reformatter.Reformat(llines))
+
   def testTrailingCommaAndBracket(self):
     unformatted_code = textwrap.dedent("""\
         a = { 42, }

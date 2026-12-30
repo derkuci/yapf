@@ -69,6 +69,8 @@
   comment turned the rest of the comment into code, and one in a string added a
   line break when reading a file.
 - Keep the space before the dot in `6 .real`, which is invalid without it.
+- Do not add a space between a trailing comma and a colon, as in
+  `lambda x, y,: x`. A slice still has one, as in `table[row, :]`.
 - Do not use a cached grammar of another build with the same version.
 
 ## (2612.3) UNRELEASED
