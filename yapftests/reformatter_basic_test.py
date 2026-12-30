@@ -1368,6 +1368,12 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
     llines = yapf_test_helper.ParseAndUnwrap(code)
     self.assertCodeEqual(code, reformatter.Reformat(llines))
 
+  def testAttributeOfNumber(self):
+    unformatted_code = 'x = 6  .real + 1_000 .real + 6.0 .real + 0x1f .real\n'
+    expected_code = 'x = 6 .real + 1_000 .real + 6.0.real + 0x1f.real\n'
+    llines = yapf_test_helper.ParseAndUnwrap(unformatted_code)
+    self.assertCodeEqual(expected_code, reformatter.Reformat(llines))
+
   def testNoSpaceAfterUnaryOperator(self):
     code = textwrap.dedent("""\
         if ~(a or b):

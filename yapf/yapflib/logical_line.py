@@ -422,6 +422,9 @@ def _SpaceRequiredBetween(left, right, is_line_disabled):
   if lval == '.' and right.is_keyword:
     # Add space between keywords and dots.
     return rval not in {'None', 'print'}
+  if left.is_number and rval == '.':
+    # A dot right after a decimal integer would become part of the number.
+    return lval.replace('_', '').isdigit()
   if lval == '.' or rval == '.':
     # Don't place spaces between dots.
     return False
