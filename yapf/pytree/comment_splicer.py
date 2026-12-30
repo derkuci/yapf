@@ -179,7 +179,7 @@ def SpliceComments(tree):
               else:
                 prev_lineno, prev_column = pytree_utils.EndOfLeaf(prev_leaf[0])
                 if comment_lineno == prev_lineno:
-                  comment_lines = comment_prefix.splitlines()
+                  comment_lines = pytree_utils.SplitLines(comment_prefix)
                   value = comment_lines[0].lstrip()
                   if value.rstrip('\n'):
                     comment_column = (

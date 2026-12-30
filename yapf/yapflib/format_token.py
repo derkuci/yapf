@@ -186,7 +186,7 @@ class FormatToken(object):
       indent_before = ''
 
     if self.is_comment:
-      comment_lines = [s.lstrip() for s in self.value.splitlines()]
+      comment_lines = [s.lstrip() for s in pytree_utils.SplitLines(self.value)]
       self.value = ('\n' + indent_before).join(comment_lines)
 
       # Update our own value since we are changing node value

@@ -65,6 +65,9 @@
 - Report the location and token of a parser error instead of raising
   `IndexError`.
 - Accept Unicode identifiers such as decomposed accented names and `℘`.
+- Only treat the line endings of Python as such. A form feed or U+2028 in a
+  comment turned the rest of the comment into code, and one in a string added a
+  line break when reading a file.
 - Do not use a cached grammar of another build with the same version.
 
 ## (2612.3) UNRELEASED
