@@ -282,13 +282,19 @@ class _SubtypeAssigner(pytree_visitor.PyTreeVisitor):
         _AppendLastLeafTokenSubtype(child.prev_sibling, subtypes.FUNC_DEF)
       self.Visit(child)
 
+  def Visit_typeparamlist(self, node):  # pylint: disable=invalid-name
+    # typeparamlist ::= typeparam (',' typeparam)* [',']
+    self.DefaultNodeVisit(node)
+    _SetArgListSubtype(node, subtypes.DEFAULT_OR_NAMED_ASSIGN,
+                       subtypes.DEFAULT_OR_NAMED_ASSIGN_ARG_LIST)
+
   def Visit_typeparam(self, node):  # pylint: disable=invalid-name
     # typeparam ::= tname ['=' test] | '*' NAME ['=' (test|star_expr)] |
     #               '**' NAME ['=' test]
+    self._ProcessArgLists(node)
     for child in node.children:
-      self.Visit(child)
-      if child.type in (grammar_token.STAR, grammar_token.DOUBLESTAR):
-        _AppendTokenSubtype(child, _ARGLIST_TOKEN_TO_SUBTYPE[child.value])
+      if child.type == grammar_token.EQUAL:
+        _AppendTokenSubtype(child, subtypes.TYPED_NAME)
 
   def Visit_parameters(self, node):  # pylint: disable=invalid-name
     # parameters ::= '(' [typedargslist] ')'
