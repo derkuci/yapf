@@ -414,10 +414,11 @@ class FormatDecisionState(object):
     if (style.Get('SPLIT_BEFORE_NAMED_ASSIGNS') and not current.is_comment and
         subtypes.DEFAULT_OR_NAMED_ASSIGN_ARG_LIST in current.subtypes):
       if (previous.value not in {'=', ':', '*', '**'} and
-          current.value not in ':=,)' and not _IsFunctionDefinition(previous)):
+          current.value not in ':=,)' and
+          NodeName(previous.node.parent) not in {'parameters', 'typeparams'}):
         # If we're going to split the lines because of named arguments, then we
         # want to split after the opening bracket as well. But not when this is
-        # part of a function definition.
+        # part of a function definition or a list of type parameters.
         if previous.value == '(':
           # Make sure we don't split after the opening bracket if the
           # continuation indent is greater than the opening bracket:

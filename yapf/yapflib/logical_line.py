@@ -302,8 +302,8 @@ def _SpaceRequiredBetween(left, right, is_line_disabled):
   if _IsIdNumberStringToken(left) and _IsIdNumberStringToken(right):
     # Spaces between keyword, string, number, and identifier tokens.
     return True
-  if lval == ',' and rval == ':':
-    # We do want a space between a comma and colon.
+  if lval == ',' and right.is_subscript_colon:
+    # We do want a space between a comma and a slice.
     return True
   if style.Get('SPACE_INSIDE_BRACKETS'):
     # Supersede the "no space before a colon or comma" check.
@@ -422,6 +422,9 @@ def _SpaceRequiredBetween(left, right, is_line_disabled):
   if lval == '.' and right.is_keyword:
     # Add space between keywords and dots.
     return rval not in {'None', 'print'}
+  if left.is_number and rval == '.':
+    # A dot right after a decimal integer would become part of the number.
+    return lval.replace('_', '').isdigit()
   if lval == '.' or rval == '.':
     # Don't place spaces between dots.
     return False

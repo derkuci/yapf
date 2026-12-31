@@ -570,7 +570,7 @@ class TestsForPython3Code(yapf_test_helper.YAPFTest):
             pass
 
 
-        class Table[Key: Hashable = str, Value: dict[str, list[int]] = dict[str, list[int]]]:
+        class Table[Row, Key: Hashable = str, Value: dict[str, list[int]] = dict[str, list[int]]]:
             pass
 
 
@@ -583,6 +583,7 @@ class TestsForPython3Code(yapf_test_helper.YAPFTest):
 
 
         type ChildTable[Node] = BaseTableWithVeryLongName[tuple[Node, ...], Node] | None
+        type NamedTable[Row, Value: Hashable = dict[str, list[int]], *Keys = *tuple[str, int]] = Table[Row, Value]
     """)  # noqa
     expected_formatted_code = textwrap.dedent("""\
         def process_everything[Input: Hashable, Output: (str, bytes) = str](
@@ -590,7 +591,8 @@ class TestsForPython3Code(yapf_test_helper.YAPFTest):
             pass
 
 
-        class Table[Key: Hashable = str,
+        class Table[Row,
+                    Key: Hashable = str,
                     Value: dict[str, list[int]] = dict[str, list[int]]]:
             pass
 
@@ -609,6 +611,9 @@ class TestsForPython3Code(yapf_test_helper.YAPFTest):
 
         type ChildTable[Node] = BaseTableWithVeryLongName[tuple[Node, ...],
                                                           Node] | None
+        type NamedTable[Row,
+                        Value: Hashable = dict[str, list[int]],
+                        *Keys = *tuple[str, int]] = Table[Row, Value]
     """)
     llines = yapf_test_helper.ParseAndUnwrap(unformatted_code)
     self.assertCodeEqual(expected_formatted_code, reformatter.Reformat(llines))

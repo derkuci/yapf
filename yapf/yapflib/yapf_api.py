@@ -31,7 +31,6 @@ These APIs have some common arguments:
     diff that turns the formatted source into reformatter source.
 """
 
-import codecs
 import difflib
 import re
 
@@ -236,7 +235,7 @@ def ReadFile(filename, logger=None):
     encoding = file_resources.FileEncoding(filename)
 
     # Preserves line endings.
-    with codecs.open(filename, mode='r', encoding=encoding) as fd:
+    with open(filename, encoding=encoding, newline='') as fd:
       lines = fd.readlines()
 
     line_ending = file_resources.LineEnding(lines)
@@ -322,8 +321,8 @@ def _GetUnifiedDiff(before, after, filename='code'):
   Returns:
     The unified diff text.
   """
-  before = before.splitlines()
-  after = after.splitlines()
+  before = pytree_utils.SplitLines(before)
+  after = pytree_utils.SplitLines(after)
   return '\n'.join(
       difflib.unified_diff(
           before,

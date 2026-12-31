@@ -26,6 +26,7 @@ the lib2to3 library.
 
 import ast
 import os
+import re
 
 from yapf_third_party._ylib2to3 import pygram
 from yapf_third_party._ylib2to3 import pytree
@@ -67,6 +68,16 @@ def NodeName(node):
     return token.tok_name[node.type]
   else:
     return pygram.python_grammar.number2symbol[node.type]
+
+
+def SplitLines(text):
+  """Split text into lines at the line endings that Python recognizes.
+
+  Unlike str.splitlines, this keeps lines with other separators whole, such as a
+  form feed or U+2028 in a comment.
+  """
+  lines = re.split(r'\r\n|\r|\n', text)
+  return lines if lines[-1] else lines[:-1]
 
 
 def FirstLeafNode(node):

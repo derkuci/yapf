@@ -1239,6 +1239,20 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
     llines = yapf_test_helper.ParseAndUnwrap(unformatted_code)
     self.assertCodeEqual(expected_formatted_code, reformatter.Reformat(llines))
 
+  def testCommaBeforeColon(self):
+    unformatted_code = textwrap.dedent("""\
+        first = lambda x, y, : x
+        for row in rows, columns, :
+          total += table[row,:,  1, :]
+    """)
+    expected_formatted_code = textwrap.dedent("""\
+        first = lambda x, y,: x
+        for row in rows, columns,:
+          total += table[row, :, 1, :]
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(unformatted_code)
+    self.assertCodeEqual(expected_formatted_code, reformatter.Reformat(llines))
+
   def testTrailingCommaAndBracket(self):
     unformatted_code = textwrap.dedent("""\
         a = { 42, }
@@ -1367,6 +1381,12 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
     """)  # noqa
     llines = yapf_test_helper.ParseAndUnwrap(code)
     self.assertCodeEqual(code, reformatter.Reformat(llines))
+
+  def testAttributeOfNumber(self):
+    unformatted_code = 'x = 6  .real + 1_000 .real + 6.0 .real + 0x1f .real\n'
+    expected_code = 'x = 6 .real + 1_000 .real + 6.0.real + 0x1f.real\n'
+    llines = yapf_test_helper.ParseAndUnwrap(unformatted_code)
+    self.assertCodeEqual(expected_code, reformatter.Reformat(llines))
 
   def testNoSpaceAfterUnaryOperator(self):
     code = textwrap.dedent("""\

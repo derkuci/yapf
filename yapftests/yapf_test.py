@@ -322,6 +322,15 @@ class FormatFileTest(yapf_test_helper.YAPFTest):
       diff, _, _ = yapf_api.FormatFile(filepath, print_diff=True)
       self.assertIn('+  pass', diff)
 
+  def testSplitOnlyAtLineEndings(self):
+    code = "# a\u2028b\nname = 'a\fb'  # a\u2028b\nx=1\n"
+    expected_code = "# a\u2028b\nname = 'a\fb'  # a\u2028b\nx = 1\n"
+    with utils.TempFileContents(self.test_tmpdir, code) as filepath:
+      formatted_code, _, _ = yapf_api.FormatFile(filepath)
+      self.assertCodeEqual(expected_code, formatted_code)
+      diff, _, _ = yapf_api.FormatFile(filepath, print_diff=True)
+      self.assertIn("\n name = 'a\fb'  # a\u2028b\n-x=1\n+x = 1\n", diff)
+
   def testFormatFileInPlace(self):
     unformatted_code = 'True==False\n'
     formatted_code = 'True == False\n'
