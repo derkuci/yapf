@@ -32,6 +32,8 @@
 - Write the star of an exception group next to `except`, as in `except* A:`.
 - Format large dictionaries and long sequences of adjacent strings faster. The time
   no longer grows with the square of the number of entries.
+- Format long lists of calls faster. The search merges more of the equivalent
+  layouts.
 - Collect garbage less often in the `yapf` command, which makes it faster.
 ### Fixed
 - Indent the elements in the header of a compound statement by where the closing

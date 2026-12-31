@@ -739,11 +739,12 @@ class FormatDecisionState(object):
 
     element = self.next_token.element
     while element and self.line_start <= element.first_token.index:
-      first = element.opening_bracket
-      if self.line_start > first.index:
-        first = element.first_token
-      start = min(start, first.index)
-      element = element.opening_bracket.element
+      opening = element.opening_bracket
+      if self.line_start > opening.index:
+        start = min(start, element.first_token.index)
+        break
+      start = min(start, opening.index)
+      element = opening.element
 
     # Without a split in the outermost brackets, the operands after them still
     # need the start.
