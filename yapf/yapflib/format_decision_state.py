@@ -95,16 +95,8 @@ class FormatDecisionState(object):
 
   def Clone(self):
     """Clones a FormatDecisionState object."""
-    new = FormatDecisionState(self.line, self.first_indent)
-    new.next_token = self.next_token
-    new.column = self.column
-    new.line = self.line
-    new.line_start = self.line_start
-    new.paren_level = self.paren_level
-    new.line.depth = self.line.depth
-    new.lowest_level_on_line = self.lowest_level_on_line
-    new.ignore_stack_for_comparison = self.ignore_stack_for_comparison
-    new.first_indent = self.first_indent
+    new = FormatDecisionState.__new__(FormatDecisionState)
+    new.__dict__.update(self.__dict__)
     new.stack = [state.Clone() for state in self.stack]
     new.comp_stack = [state.Clone() for state in self.comp_stack]
     new.param_list_stack = [state.Clone() for state in self.param_list_stack]
