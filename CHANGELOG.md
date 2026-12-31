@@ -30,8 +30,8 @@
 - Treat `async` and `await` as reserved keywords everywhere, as in Python 3.7+.
   This allows asynchronous generator expressions outside `async def`.
 - Write the star of an exception group next to `except`, as in `except* A:`.
-- Format large dictionaries faster. The time no longer grows with the square of the
-  number of entries.
+- Format large dictionaries and long sequences of adjacent strings faster. The time
+  no longer grows with the square of the number of entries.
 ### Fixed
 - Indent the elements in the header of a compound statement by where the closing
   bracket goes. They are indented past the body of the statement, unless the

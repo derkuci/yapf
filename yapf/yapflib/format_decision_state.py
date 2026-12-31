@@ -1330,11 +1330,7 @@ def _GetOpeningBracket(current):
   """Get the opening bracket containing the current token."""
   if current.matching_bracket and not current.is_pseudo:
     return current if current.OpensScope() else current.matching_bracket
-
-  element = current.element
-  while element and element.opening_bracket.is_pseudo:
-    element = element.opening_bracket.element
-  return element.opening_bracket if element else None
+  return logical_line.IsSurroundedByBrackets(current)
 
 
 def _LastTokenInLine(current):

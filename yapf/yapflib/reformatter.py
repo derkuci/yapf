@@ -869,9 +869,7 @@ def _SingleOrMergedLines(lines):
   last_was_merged = False
   while index < len(lines):
     if not lines[index].is_verbatim and line_joiner.CanMergeMultipleLines(
-        lines[index:], last_was_merged):
-      # TODO(morbo): This splice is potentially very slow. Come up with a more
-      # performance-friendly way of determining if two lines can be merged.
+        lines[index:index + 3], last_was_merged):
       next_line = lines[index + 1]
       for tok in next_line.tokens:
         lines[index].AppendToken(tok)

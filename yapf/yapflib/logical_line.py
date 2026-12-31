@@ -551,34 +551,11 @@ def _CanBreakBefore(prev_token, cur_token):
 
 
 def IsSurroundedByBrackets(tok):
-  """Return True if the token is surrounded by brackets."""
-  paren_count = 0
-  brace_count = 0
-  sq_bracket_count = 0
-  previous_token = tok.previous_token
-  while previous_token:
-    if previous_token.value == ')':
-      paren_count -= 1
-    elif previous_token.value == '}':
-      brace_count -= 1
-    elif previous_token.value == ']':
-      sq_bracket_count -= 1
-
-    if previous_token.value == '(':
-      if paren_count == 0:
-        return previous_token
-      paren_count += 1
-    elif previous_token.value == '{':
-      if brace_count == 0:
-        return previous_token
-      brace_count += 1
-    elif previous_token.value == '[':
-      if sq_bracket_count == 0:
-        return previous_token
-      sq_bracket_count += 1
-
-    previous_token = previous_token.previous_token
-  return None
+  """Return the innermost bracket around the token or None."""
+  element = tok.element
+  while element and element.opening_bracket.is_pseudo:
+    element = element.opening_bracket.element
+  return element.opening_bracket if element else None
 
 
 def _IsDictListTupleDelimiterTok(tok, is_opening):
