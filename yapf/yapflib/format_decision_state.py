@@ -515,6 +515,37 @@ class FormatDecisionState(object):
 
     return fallback
 
+  def MustSplitAtAnyColumn(self):
+    """Return whether every layout has a line break before the next token."""
+    state = self.Clone()
+    state.column = 0
+    return state.MustSplit() == SPLIT_HARD
+
+  def HasNoWorseBrackets(self, other, depth):
+    """Return whether the brackets up to the depth are at least as good.
+
+    They need the same layout and no more splits than in the other state. This
+    state has just started a line in the innermost of them, so that the last
+    space of the other state does not matter there.
+    """
+    stack = self.stack[:depth]
+    other_stack = other.stack[:depth]
+    for mine, theirs in zip(stack, other_stack):
+      if mine.num_line_splits > theirs.num_line_splits:
+        return False
+
+    last = stack.pop()
+    other_last = other_stack.pop()
+    comp_stack = other.comp_stack[:len(self.comp_stack)]
+    param_list_stack = other.param_list_stack[:len(self.param_list_stack)]
+    return (last.indent == other_last.indent and
+            last.split_before_closing_bracket
+            == other_last.split_before_closing_bracket and
+            [state.Layout() for state in stack]
+            == [state.Layout() for state in other_stack] and
+            self.comp_stack == comp_stack and
+            self.param_list_stack == param_list_stack)
+
   def AddTokenToState(self, newline, dry_run, must_split=SPLIT_NONE):
     """Add a token to the format decision state.
 

@@ -484,6 +484,7 @@ def _AnalyzeSolutionSpace(initial_state):
   count = 0
   seen = set()
   line_splits = {}
+  required_splits = {}
   p_queue = []
 
   # Insert start element.
@@ -510,6 +511,8 @@ def _AnalyzeSolutionSpace(initial_state):
     if before_seen_count == len(seen):
       continue
     if _HasBetterState(node.state, line_splits):
+      continue
+    if _IsLeftBehind(node, required_splits):
       continue
 
     # FIXME(morbo): Add a 'decision' element?
@@ -629,6 +632,45 @@ def _HasBetterState(state, line_splits):
   if any(all(map(operator.le, splits, current)) for splits in earlier):
     return True
   earlier.append(current)
+  return False
+
+
+def _IsLeftBehind(node, required_splits):
+  """Return whether an earlier state is already past a required line break.
+
+  Every layout continues in the same way after a break that does not depend on
+  the column. An earlier state has no higher penalty, so with the same brackets
+  around the break and no more splits in them it is at least as good.
+
+  Arguments:
+    node: (_StateNode) The node to check.
+    required_splits: (dict) The states just after a required break directly
+      inside each opening bracket. The state is added if it is one of them.
+  """
+  state = node.state
+  if not state.next_token:
+    return False
+
+  element = state.next_token.element
+  depth = len(state.stack) - state.next_token.ClosesScope()
+  while element:
+    if any(state.next_token.index < ahead.next_token.index and
+           ahead.HasNoWorseBrackets(state, depth)
+           for ahead in required_splits.get(element.opening_bracket, ())):
+      return True
+    element = element.opening_bracket.element
+    depth -= 1
+
+  current = state.next_token.previous_token
+  if (node.newline and current.element and not current.ClosesScope() and
+      node.previous.state.MustSplitAtAnyColumn()):
+    depth = len(state.stack) - current.OpensScope()
+    opening = current.element.opening_bracket
+    required_splits[opening] = [state] + [
+        other for other in required_splits.get(opening, ())
+        if other.next_token.index > state.next_token.index or
+        not state.HasNoWorseBrackets(other, depth)
+    ]
   return False
 
 
