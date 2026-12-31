@@ -28,6 +28,7 @@ If no filenames are specified, YAPF reads the code from stdin.
 
 import argparse
 import codecs
+import gc
 import logging
 import os
 import sys
@@ -37,6 +38,10 @@ from yapf.yapflib import errors
 from yapf.yapflib import file_resources
 from yapf.yapflib import style
 from yapf.yapflib import yapf_api
+
+# The syntax tree and the tokens stay alive until a file is done. Collecting
+# garbage more often only scans the same objects again.
+_GC_THRESHOLD = 50000
 
 
 def _removeBOM(source):
@@ -175,7 +180,9 @@ def FormatFiles(filenames,
     import concurrent.futures  # pylint: disable=g-import-not-at-top
     import multiprocessing  # pylint: disable=g-import-not-at-top
     workers = min(multiprocessing.cpu_count(), len(filenames))
-    with concurrent.futures.ProcessPoolExecutor(workers) as executor:
+    with concurrent.futures.ProcessPoolExecutor(
+        workers, initializer=gc.set_threshold,
+        initargs=(_GC_THRESHOLD,)) as executor:
       future_formats = [
           executor.submit(_FormatFile, filename, lines, style_config,
                           no_local_style, in_place, print_diff, quiet, verbose,
@@ -348,6 +355,7 @@ def _BuildParser():
 
 
 def run_main():  # pylint: disable=invalid-name
+  gc.set_threshold(_GC_THRESHOLD)
   try:
     sys.exit(main(sys.argv))
   except errors.YapfError as e:
