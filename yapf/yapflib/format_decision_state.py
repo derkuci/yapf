@@ -26,6 +26,8 @@ through the code to commit the whitespace formatting.
   FormatDecisionState: main class exported by this module.
 """
 
+from functools import lru_cache
+
 from yapf.pytree import split_penalty
 from yapf.pytree.pytree_utils import HasContainerElements
 from yapf.pytree.pytree_utils import IsArgumentListOpening
@@ -1120,6 +1122,17 @@ class FormatDecisionState(object):
 
   def _EachDictEntryFitsOnOneLine(self, opening):
     """Determine if each dict elems can fit on one line."""
+    return (self._LongestDictEntry(opening) + self.stack[-2].indent
+            <= self.column_limit)
+
+  @staticmethod
+  @lru_cache()
+  def _LongestDictEntry(opening):
+    """Return the width that every entry of the dictionary fits in.
+
+    It does not depend on the layout, so that all states share one scan.
+    """
+    longest = 0
 
     def PreviousNonCommentToken(tok):
       tok = tok.previous_token
@@ -1166,8 +1179,8 @@ class FormatDecisionState(object):
         if not DictValueIsContainer(prev.matching_bracket, prev):
           length = prev.total_length - entry_start.total_length
           length += len(entry_start.value)
-          if length + self.stack[-2].indent >= self.column_limit:
-            return False
+          # Leave room for the comma after the entry.
+          longest = max(longest, length + 1)
         entry_start = current
       if current.OpensScope():
         if ((current.value == '{' or
@@ -1183,7 +1196,7 @@ class FormatDecisionState(object):
             current = current.matching_bracket
           while current:
             if current == closing:
-              return True
+              return longest
             if subtypes.DICTIONARY_KEY in current.subtypes:
               entry_start = current
               break
@@ -1198,7 +1211,7 @@ class FormatDecisionState(object):
     current = PreviousNonCommentToken(current)
     length = current.total_length - entry_start.total_length
     length += len(entry_start.value)
-    return length + self.stack[-2].indent <= self.column_limit
+    return max(longest, length)
 
   def _ArgumentListHasDictionaryEntry(self, token):
     """Check if the function argument list has a dictionary as an arg."""
@@ -1318,15 +1331,10 @@ def _GetOpeningBracket(current):
   if current.matching_bracket and not current.is_pseudo:
     return current if current.OpensScope() else current.matching_bracket
 
-  while current:
-    if current.ClosesScope():
-      current = current.matching_bracket
-    elif current.is_pseudo:
-      current = current.previous_token
-    elif current.OpensScope():
-      return current
-    current = current.previous_token
-  return None
+  element = current.element
+  while element and element.opening_bracket.is_pseudo:
+    element = element.opening_bracket.element
+  return element.opening_bracket if element else None
 
 
 def _LastTokenInLine(current):
