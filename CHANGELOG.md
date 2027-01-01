@@ -36,6 +36,8 @@
   when a comment follows the ending comma.
 - Format statements with a comment right after an opening bracket. Some were left
   unformatted or split in another place, such as the assignment target.
+- With `SPLIT_ALL_TOP_LEVEL_COMMA_SEPARATED_VALUES`, ignore the width of a comment
+  after the opening bracket when checking whether the arguments fit on one line.
 - Avoid extra spaces in `-await x` and `lambda x, y,: x` while preserving the
   space in `6 .real` and `table[row, :]`.
 - Preserve statements with backslash continuations and lines containing only

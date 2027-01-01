@@ -2041,6 +2041,25 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
     llines = yapf_test_helper.ParseAndUnwrap(unformatted_code)
     self.assertCodeEqual(expected_formatted_code, reformatter.Reformat(llines))
 
+  def testCommentWidthAfterOpeningBracket(self):
+    """A comment after the bracket does not count as part of the arguments."""
+    self.addCleanup(style.SetGlobalStyle, style.CreateYapfStyle())
+    style.SetGlobalStyle(
+        style.CreateStyleFromConfig(
+            '{based_on_style: pep8, column_limit: 60,'
+            ' split_all_top_level_comma_separated_values: true}'))
+    code = textwrap.dedent("""\
+        self.env.register_variable(  # type: ignore[attr-defined]
+            'state', state, None, self.observer.name)
+        self.env.register_variable(  # type: ignore[attr-defined]
+            'state',
+            self.initial_observer_state,
+            None,
+            self.observer.name)
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(code)
+    self.assertCodeEqual(code, reformatter.Reformat(llines))
+
   def testOverColumnLimit(self):
     unformatted_code = textwrap.dedent("""\
         class Test:
