@@ -2024,6 +2024,15 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
     llines = yapf_test_helper.ParseAndUnwrap(code)
     self.assertCodeEqual(code, reformatter.Reformat(llines))
 
+  def testStandaloneCommentAfterUnaryOperator(self):
+    code = textwrap.dedent("""\
+        x = (not
+             # note
+             enabled)
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(code)
+    self.assertCodeEqual(code, reformatter.Reformat(llines))
+
   def testCommentAfterOpeningBracket(self):
     """A comment after the bracket of a call does not split the target."""
     self.addCleanup(style.SetGlobalStyle, style.CreateYapfStyle())
