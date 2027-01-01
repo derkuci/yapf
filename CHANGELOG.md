@@ -36,7 +36,6 @@
   the equivalent layouts, and gives up on the ones that fall behind a required
   line break. Some tables get a better layout because the search of a long line
   is cut short less often.
-- Collect garbage less often in the `yapf` command, which makes it faster.
 ### Fixed
 - Indent the elements in the header of a compound statement by where the closing
   bracket goes. They are indented past the body of the statement, unless the
