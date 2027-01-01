@@ -2,7 +2,7 @@
 # All notable changes to this project will be documented in this file.
 # This project adheres to [Semantic Versioning](http://semver.org/).
 
-## (2701.1) UNRELEASED
+## (2701.1)
 ### Added
 - Support Python 3.12–3.15 syntax: type parameters, defaults and the `type`
   statement (PEPs 695 and 696), full expressions in f-strings (PEP 701),
