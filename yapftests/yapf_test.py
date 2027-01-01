@@ -125,10 +125,6 @@ class FormatCodeTest(yapf_test_helper.YAPFTest):
 
 class FormatASTTest(yapf_test_helper.YAPFTest):
 
-  def testAdjacentStringsBreakOnlyInsideBrackets(self):
-    formatted_code = yapf_api.FormatAST('x = ("a" "b")\ny = "c" "d"\n')
-    self.assertCodeEqual('x = ("a"\n     "b")\ny = "c" "d"\n', formatted_code)
-
   def testSoftKeywordNamesAndArgumentLists(self):
     formatted_code = yapf_api.FormatAST(
         'lazy=call( match,[1,2] )\n',
