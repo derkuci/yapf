@@ -155,11 +155,12 @@ def _CreateLogicalLines(tokens):
       previous.next_token = tok
       previous = tok
 
-      # Set up the "matching_bracket" attribute.
-      if tok.OpensScope():
-        bracket_stack.append(tok)
-      elif tok.ClosesScope():
+      if tok.ClosesScope():
         bracket_stack[-1].matching_bracket = tok
         tok.matching_bracket = bracket_stack.pop()
+      if bracket_stack:
+        tok.container_opening = bracket_stack[-1]
+      if tok.OpensScope():
+        bracket_stack.append(tok)
 
   return logical_lines

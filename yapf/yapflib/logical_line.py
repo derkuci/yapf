@@ -551,11 +551,11 @@ def _CanBreakBefore(prev_token, cur_token):
 
 
 def IsSurroundedByBrackets(tok):
-  """Return the innermost bracket around the token or None."""
+  """Return the innermost real bracket, using pyparser's opening as fallback."""
   element = tok.element
   while element and element.opening_bracket.is_pseudo:
     element = element.opening_bracket.element
-  return element.opening_bracket if element else None
+  return element.opening_bracket if element else tok.container_opening
 
 
 def _IsDictListTupleDelimiterTok(tok, is_opening):
@@ -645,7 +645,7 @@ def _SplitPenalty(prev_token, cur_token):
   if prev_token.OpensScope() and cval not in '([{':
     if (prev_token.container_penalties and
         prev_token.node.parent.type == python_symbols.trailer and
-        pytree_utils.IsComprehension(prev_token.node.next_sibling)):
+        prev_token.holds_comprehension):
       # The penalty of a generator argument is recorded at its bracket.
       return 0
     # Slightly prefer

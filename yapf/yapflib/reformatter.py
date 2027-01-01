@@ -410,6 +410,8 @@ class _StateNode(object):
 
   # TODO(morbo): Add a '__cmp__' method.
 
+  __slots__ = ('state', 'newline', 'previous')
+
   def __init__(self, state, newline, previous):
     self.state = state.Clone()
     self.newline = newline
@@ -651,17 +653,20 @@ def _IsLeftBehind(node, required_splits):
   if not state.next_token:
     return False
 
+  current = state.next_token.previous_token
   element = state.next_token.element
   depth = len(state.stack) - state.next_token.ClosesScope()
   while element:
-    if any(state.next_token.index < ahead.next_token.index and
+    opening = element.opening_bracket
+    # The indent of a bracket is not settled before its first element.
+    if any(opening is not current and
+           state.next_token.index < ahead.next_token.index and
            ahead.HasNoWorseBrackets(state, depth)
-           for ahead in required_splits.get(element.opening_bracket, ())):
+           for ahead in required_splits.get(opening, ())):
       return True
-    element = element.opening_bracket.element
+    element = opening.element
     depth -= 1
 
-  current = state.next_token.previous_token
   if (node.newline and current.element and not current.ClosesScope() and
       node.previous.state.MustSplitAtAnyColumn()):
     depth = len(state.stack) - current.OpensScope()

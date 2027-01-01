@@ -15,7 +15,7 @@
 
 import keyword
 import re
-from functools import lru_cache
+import sys
 
 from yapf_third_party._ylib2to3.pgen2 import token
 from yapf_third_party._ylib2to3.pytree import type_repr
@@ -23,6 +23,24 @@ from yapf_third_party._ylib2to3.pytree import type_repr
 from yapf.pytree import pytree_utils
 from yapf.yapflib import style
 from yapf.yapflib import subtypes
+
+if sys.version_info >= (3, 8):
+  from functools import cached_property
+else:
+
+  class cached_property:
+    """Cache the result on the instance for Python 3.7."""
+
+    def __init__(self, func):
+      self.func = func
+
+    def __get__(self, instance, owner):
+      if instance is None:
+        return self
+      value = self.func(instance)
+      setattr(instance, self.func.__name__, value)
+      return value
+
 
 CONTINUATION = token.N_TOKENS
 
@@ -247,6 +265,132 @@ class FormatToken(object):
     msg += ', pseudo)' if self.is_pseudo else ')'
     return msg
 
+  @cached_property
+  def is_argument_list_opening(self) -> bool:
+    """Return whether this token opens arguments, parameters or class bases."""
+    return pytree_utils.IsArgumentListOpening(self.node)
+
+  @cached_property
+  def is_container_opening(self) -> bool:
+    """Return whether this token opens a display or generator expression."""
+    return pytree_utils.IsContainerOpening(self.node)
+
+  @cached_property
+  def holds_comprehension(self) -> bool:
+    """Return whether the bracket contents form a comprehension or generator."""
+    return pytree_utils.IsComprehension(self.node.next_sibling)
+
+  @cached_property
+  def holds_elements(self) -> bool:
+    """Return whether the brackets hold arguments or container elements."""
+    return (self.is_argument_list_opening or
+            self.is_container_opening and not self.holds_comprehension)
+
+  @cached_property
+  def has_container_elements(self) -> bool:
+    """Return whether the container holds a comma-separated element list."""
+    return pytree_utils.HasContainerElements(self.node)
+
+  @cached_property
+  def has_default_values(self) -> bool:
+    """Return whether any parameter in this list has a default value."""
+    return any(param.has_default_value for param in self.parameters)
+
+  @cached_property
+  def last_token_in_line(self) -> 'FormatToken':
+    """Return the first comment or the end of the logical line from here."""
+    current = self
+    while not current.is_comment and current.next_token:
+      current = current.next_token
+    return current
+
+  @cached_property
+  def longest_dict_entry(self) -> int:
+    """Return the width that every entry of the dictionary fits in.
+
+    It does not depend on the layout, so that all states share one scan.
+    """
+    longest = 0
+
+    def PreviousNonCommentToken(tok):
+      tok = tok.previous_token
+      while tok.is_comment:
+        tok = tok.previous_token
+      return tok
+
+    def ImplicitStringConcatenation(tok):
+      num_strings = 0
+      if tok.is_pseudo:
+        tok = tok.next_token
+      while tok.is_string:
+        num_strings += 1
+        tok = tok.next_token
+      return num_strings > 1
+
+    def DictValueIsContainer(opening, closing):
+      """Return true if the dictionary value is a container."""
+      if not opening or not closing:
+        return False
+      colon = opening.previous_token
+      while colon:
+        if not colon.is_pseudo:
+          break
+        colon = colon.previous_token
+      if not colon or colon.value != ':':
+        return False
+      key = colon.previous_token
+      if not key:
+        return False
+      return subtypes.DICTIONARY_KEY_PART in key.subtypes
+
+    closing = self.matching_bracket
+    entry_start = self.next_token
+    current = entry_start.next_token
+
+    while current and current != closing:
+      if subtypes.DICT_SET_GENERATOR in current.subtypes:
+        break
+      if subtypes.DICTIONARY_KEY in current.subtypes:
+        prev = PreviousNonCommentToken(current)
+        if prev.value == ',':
+          prev = PreviousNonCommentToken(prev.previous_token)
+        if not DictValueIsContainer(prev.matching_bracket, prev):
+          length = prev.total_length - entry_start.total_length
+          length += len(entry_start.value)
+          # Leave room for the comma after the entry.
+          longest = max(longest, length + 1)
+        entry_start = current
+      if current.OpensScope():
+        if ((current.value == '{' or
+             (current.is_pseudo and current.next_token.value == '{') and
+             subtypes.DICTIONARY_VALUE in current.subtypes) or
+            ImplicitStringConcatenation(current)):
+          # A dictionary entry that cannot fit on a single line shouldn't matter
+          # to this calculation. If it can't fit on a single line, then the
+          # opening should be on the same line as the key and the rest on
+          # newlines after it. But the other entries should be on single lines
+          # if possible.
+          if current.matching_bracket:
+            current = current.matching_bracket
+          while current:
+            if current == closing:
+              return longest
+            if subtypes.DICTIONARY_KEY in current.subtypes:
+              entry_start = current
+              break
+            current = current.next_token
+        else:
+          current = current.matching_bracket
+      else:
+        current = current.next_token
+
+    # At this point, current is the closing bracket. Go back one to get the end
+    # of the dictionary entry.
+    current = PreviousNonCommentToken(current)
+    length = current.total_length - entry_start.total_length
+    length += len(entry_start.value)
+    return max(longest, length)
+
   @property
   def node_split_penalty(self):
     """Split penalty attached to the pytree node of this token."""
@@ -259,10 +403,9 @@ class FormatToken(object):
     return subtypes.BINARY_OPERATOR in self.subtypes
 
   @property
-  @lru_cache()
   def is_arithmetic_op(self):
     """Token is an arithmetic operator."""
-    return self.value in frozenset({
+    return self.value in {
         '+',  # Add
         '-',  # Subtract
         '*',  # Multiply
@@ -276,7 +419,7 @@ class FormatToken(object):
         '&',  # Bitwise Add
         '^',  # Bitwise Xor
         '**',  # Power
-    })
+    }
 
   @property
   def is_simple_expr(self):
@@ -297,7 +440,6 @@ class FormatToken(object):
     return self.type == CONTINUATION
 
   @property
-  @lru_cache()
   def is_keyword(self):
     return keyword.iskeyword(self.value) or (
         self.value in _SOFT_KEYWORDS and self.node.parent is not None and
