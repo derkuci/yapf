@@ -1177,8 +1177,13 @@ class FormatDecisionState(object):
     """Check if the container can fit on its starting line."""
     if opening is self.next_token.previous_token:
       return self._FitsThroughClosingBrackets(opening.matching_bracket)
-    start = opening.next_token if opening.next_token.is_comment else opening
-    return (opening.matching_bracket.total_length - start.total_length +
+    offset = opening.total_length
+    first = opening.next_token
+    if first.is_comment:
+      while first.is_comment:
+        first = first.next_token
+      offset = first.total_length - len(first.value)
+    return (opening.matching_bracket.total_length - offset +
             self.stack[-1].indent) <= self.column_limit
 
   def _HasDeepIndentation(self, opening):

@@ -2051,20 +2051,23 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
     self.assertCodeEqual(expected_formatted_code, reformatter.Reformat(llines))
 
   def testCommentWidthAfterOpeningBracket(self):
-    """A comment after the bracket does not count as part of the arguments."""
+    """Only split the arguments if their own line exceeds the limit."""
     self.addCleanup(style.SetGlobalStyle, style.CreateYapfStyle())
-    style.SetGlobalStyle(
-        style.CreateStyleFromConfig(
-            '{based_on_style: pep8, column_limit: 60,'
-            ' split_all_top_level_comma_separated_values: true}'))
+    config = style.CreatePEP8Style()
+    config['COLUMN_LIMIT'] = 25
+    config['SPLIT_ALL_TOP_LEVEL_COMMA_SEPARATED_VALUES'] = True
+    config['DISABLE_SPLIT_LIST_WITH_COMMENT'] = True
+    style.SetGlobalStyle(config)
     code = textwrap.dedent("""\
-        self.env.register_variable(  # type: ignore[attr-defined]
-            'state', state, None, self.observer.name)
-        self.env.register_variable(  # type: ignore[attr-defined]
-            'state',
-            self.initial_observer_state,
-            None,
-            self.observer.name)
+        f(  # note
+            first, second, third)
+        f(  # note
+            # description
+            first, second, third)
+        f(  # note
+            first,
+            second,
+            fourth)
     """)
     llines = yapf_test_helper.ParseAndUnwrap(code)
     self.assertCodeEqual(code, reformatter.Reformat(llines))
