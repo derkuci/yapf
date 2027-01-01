@@ -306,7 +306,7 @@ class FormatToken(object):
 
   @cached_property
   def longest_dict_entry(self) -> int:
-    """Return the width that every entry of the dictionary fits in.
+    """Return the longest measured entry width, or zero if all are skipped.
 
     It does not depend on the layout, so that all states share one scan.
     """

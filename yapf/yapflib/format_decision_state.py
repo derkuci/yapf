@@ -1152,8 +1152,8 @@ class FormatDecisionState(object):
 
   def _EachDictEntryFitsOnOneLine(self, opening):
     """Determine whether each dictionary entry fits at the current indent."""
-    return (
-        opening.longest_dict_entry + self.stack[-2].indent <= self.column_limit)
+    width = opening.longest_dict_entry
+    return not width or width + self.stack[-2].indent <= self.column_limit
 
   def _ArgumentListHasDictionaryEntry(self, token):
     """Check if the function argument list has a dictionary as an arg."""

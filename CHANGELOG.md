@@ -2,110 +2,78 @@
 # All notable changes to this project will be documented in this file.
 # This project adheres to [Semantic Versioning](http://semver.org/).
 
-## UNRELEASED
+## (2701.1) UNRELEASED
 ### Added
-- Support for the syntax of Python 3.12 to 3.15:
-  - type parameters and the `type` statement (PEP 695, PEP 696)
-  - any expression in the fields of an f-string (PEP 701)
-  - template strings (PEP 750)
-  - `except` with several exceptions and no parentheses (PEP 758)
-  - unpacking in comprehensions (PEP 798)
-  - lazy imports (PEP 810)
+- Support Python 3.12–3.15 syntax: type parameters, defaults and the `type`
+  statement (PEPs 695 and 696), full expressions in f-strings (PEP 701),
+  template strings (PEP 750), multiple exceptions without parentheses
+  (PEP 758), unpacking in comprehensions (PEP 798) and lazy imports (PEP 810).
 ### Changes
-- Wrap the bases of a class like the arguments of a call. A base such as
-  `Base[Key, Value]` stays whole when it fits on its own line, and the options
-  for argument lists apply.
-- Prefer splitting the value of an assignment over splitting its target or
-  annotation, as in `table[row, column] = f(` and `names: Dict[str, int] = f(`.
-- Prefer splitting the arguments of a call over splitting a subscript before it,
-  as in `table[row, column].append(`. Wrap a call after `await` like other calls.
-- Keep `if` with the start of a comprehension filter and wrap long conditions
-  like other expressions.
-- Charge the same for a closing bracket on its own line with and without a comma
-  before it. A tuple with one element now stays whole in
-  `(x,) if condition else (x, y)` when the longer one can split.
-- Keep the closing bracket of a subscript with its content unless there is a line
-  break after the opening bracket, as for containers. This affects styles that
-  dedent or indent closing brackets.
-- Treat `async` and `await` as reserved keywords everywhere, as in Python 3.7+.
-  This allows asynchronous generator expressions outside `async def`.
-- Write the star of an exception group next to `except`, as in `except* A:`.
-- Format large dictionaries and long sequences of adjacent strings faster. The time
-  no longer grows with the square of the number of entries.
-- Format long lists of calls and large tables faster. The search merges more of
-  the equivalent layouts, and gives up on the ones that fall behind a required
-  line break. Some tables get a better layout because the search of a long line
-  is cut short less often.
+- Format large dictionaries, long lists of calls and sequences of adjacent
+  strings faster. Use less memory for large tables and batches of files.
+  Some very long statements may split differently.
+- Prefer splitting assignment values and call arguments over splitting a target,
+  annotation or preceding subscript, as in `table[row, column].append(...)`.
+  Apply the same rules after `await`.
+- Split lists of base classes like argument lists. Keep a base such as
+  `Base[Key, Value]` together when it fits on its own line.
+- Keep `if` with the start of its condition in comprehensions.
+- Prefer keeping single-element tuples together. Keep `]` with the last
+  subscript unless the line splits after `[`.
+- Treat `async` and `await` as reserved keywords everywhere, allowing
+  asynchronous generator expressions outside `async def`.
+- Write `except*` without a space before the star.
 ### Fixed
-- Indent the elements in the header of a compound statement by where the closing
-  bracket goes. They are indented past the body of the statement, unless the
-  closing bracket is on its own line and separates them from the body. Before,
-  elements starting with a bracket could line up with the body in either case.
-- Keep empty brackets together when they end in the last column.
-- Align comments before the first `case` with the other cases and indent
-  hanging lines in a `case` header past its body.
-- Accept `match` and `case` as names wherever they are not keywords, and parse
-  files with many `match` statements quickly.
-- Do not add a blank line after a string with a backslash continuation, and leave
-  such a string untouched where formatting is disabled.
-- Keep a comment on the last line of a string that spans lines. Format such a
-  string with `--lines` when any of its lines is in the range.
-- Align trailing comments using the last line of a multiline string when
-  `SPACES_BEFORE_COMMENT` lists alignment columns.
-- With `SPLIT_ARGUMENTS_WHEN_COMMA_TERMINATED`, put every argument on its own
-  line, including one that starts with a bracket or has a comment after it, and
-  keep the parameters of a `lambda` together. The last comma in a tuple or an
-  import no longer has an effect.
-- Accept any expression after a star in a subscript, as in `a[*b or c]`.
-- Accept a star on the right of an augmented assignment, as in `x += *a, b`.
-- Do not split between `**` and the name after it, as in `f(**kwargs)`.
-- Do not add a space between a unary operator and any operand, as in `-await x`
-  and `-True`.
-- Keep a line containing only a backslash. Between statements it is not indented,
-  so that it does not affect the indentation of the code after it. After a
-  comment or at the start of an indented block such a line caused a crash, an
-  endless loop or invalid code.
-- Keep the layout of a whole statement with a backslash continuation, including
-  its semicolons, its brackets and a suite on the same line as its header.
-- Do not add spaces to dictionaries where formatting is disabled.
-- Report the location and token of a parser error instead of raising
-  `IndexError`.
-- Accept Unicode identifiers such as decomposed accented names and `℘`.
-- Only treat the line endings of Python as such. A form feed or U+2028 in a
-  comment turned the rest of the comment into code, and one in a string added a
-  line break when reading a file.
-- Keep the space before the dot in `6 .real`, which is invalid without it.
-- Do not add a space between a trailing comma and a colon, as in
-  `lambda x, y,: x`. A slice still has one, as in `table[row, :]`.
-- Do not use a cached grammar of another build with the same version.
+- Indent continued statement headers past the body unless a closing bracket
+  on its own line separates them. Align comments before the first `case` with
+  the `case` clauses.
+- Keep empty brackets together at the column limit and avoid splitting
+  unpacked arguments such as `**kwargs`.
+- With `SPLIT_ARGUMENTS_WHEN_COMMA_TERMINATED`, put each argument on its own
+  line even with comments or nested brackets. Keep lambda parameters together
+  and ignore trailing commas in tuples and imports.
+- Avoid extra spaces in `-await x` and `lambda x, y,: x` while preserving the
+  space in `6 .real` and `table[row, :]`.
+- Preserve statements with backslash continuations and lines containing only
+  a backslash. Leave dictionaries and continued strings untouched where
+  formatting is disabled.
+- Keep trailing comments on the last line of multiline strings and align them
+  there with `SPACES_BEFORE_COMMENT`. Apply `--lines` to the whole string if
+  any of its lines are selected.
+- Do not add a newline to empty files or empty input from stdin.
+- Recognize only Python line endings. A form feed or U+2028 no longer turns
+  part of a comment into code or splits a string.
+- Accept starred expressions in subscripts and augmented assignments, as in
+  `a[*b or c]` and `x += *a, b`.
+- Accept Unicode identifiers such as `℘` and allow `match` and `case` as names
+  wherever they are not keywords. Parse files with many `match` statements
+  faster.
+- Report the offending token and its location on parse errors. Avoid loading
+  an incompatible grammar from another build.
 
 ## (2612.3) UNRELEASED
 ### Added
-- Optional bounded layout search settings for large logical lines. The bounded
-  search takes over when a line is too large for the exact search. It can improve
-  performance but may produce different formatting for these lines.
+- Optionally limit the layout search for very long statements with
+  `SEARCH_MAX_CANDIDATES_PER_TOKEN` and `SEARCH_STATES_BUDGET`. This can speed
+  up formatting but may change where lines split.
 ### Changes
-- Wrap dictionaries and sets by the same rules as lists and tuples. A dictionary
-  key and its value count as one element, and an element that needs several lines
-  starts on its own line. Neighboring containers with a line break after their
-  opening bracket still share a line, as in `], [` and `}, {`.
-- Prefer splitting between the elements of a container or the arguments of a call
-  over splitting one that fits on its own line, regardless of the number of
-  elements.
-- Split before the first element of a container when aligning the following lines
-  with it would indent them too deeply.
-- Wrap containers and calls in operands, grouping parentheses and comprehensions
-  like anywhere else, instead of splitting or indenting them deeply.
-- Split before `==` like before all other comparison operators.
-- Keep the closing bracket of a container with its last element unless there is a
-  line break after the opening bracket.
+- Use the same splitting rules for lists, tuples, sets and dictionaries.
+  Treat each dictionary entry as one element. `SPLIT_BEFORE_FIRST_ARGUMENT`
+  no longer forces a split before the first container element.
+- Prefer splitting between elements or arguments over splitting one that fits
+  on its own line, including in grouped expressions and comprehensions.
+- Split after the opening bracket to avoid deep indentation. Otherwise keep
+  the closing bracket with the last element. Adjacent containers can still
+  share a line at `], [` or `}, {`.
+- Split before `==` as with other comparison operators.
 ### Fixed
-- Keep a complete argument such as `f(x) - offset` on the current line when it
-  fits, just like `value - offset`.
-- Respect `DISABLE_SPLIT_LIST_WITH_COMMENT` after an opening bracket, and treat a
-  comment after the only element in brackets like one after several elements.
-- Prefer splitting after an operator over splitting a container in its operand
-  when the elements start with a parenthesis, as for all other elements.
+- Measure nested containers without double-counting brackets or preceding
+  elements. Prefer splitting after an operator over splitting a container
+  in its operand.
+- Keep a complete argument such as `f(x) - offset` on the current line if
+  it fits, just like `value - offset`.
+- Respect `DISABLE_SPLIT_LIST_WITH_COMMENT` after an opening bracket, including
+  for containers with only one element.
 
 ## [0.43.0] 2024-11-13
 ### Added
