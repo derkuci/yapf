@@ -2668,6 +2668,24 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
     llines = yapf_test_helper.ParseAndUnwrap(unformatted_code)
     self.assertCodeEqual(expected_formatted_code, reformatter.Reformat(llines))
 
+  def testDictionaryWithOnlyConcatenatedStringsPastColumnLimit(self):
+    self.addCleanup(style.SetGlobalStyle, style.CreateYapfStyle())
+    config = style.CreateYapfStyle()
+    config['COLUMN_LIMIT'] = 11
+    style.SetGlobalStyle(config)
+    code = textwrap.dedent("""\
+        x = {
+            one: {
+                two: {
+                    a: 'foo'
+                       'bar'
+                }
+            }
+        }
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(code)
+    self.assertCodeEqual(code, reformatter.Reformat(llines))
+
   def testDictionaryOnOwnLine(self):
     unformatted_code = textwrap.dedent("""\
         doc = test_utils.CreateTestDocumentViaController(

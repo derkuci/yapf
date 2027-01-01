@@ -410,6 +410,8 @@ class _StateNode(object):
 
   # TODO(morbo): Add a '__cmp__' method.
 
+  __slots__ = ('state', 'newline', 'previous')
+
   def __init__(self, state, newline, previous):
     self.state = state.Clone()
     self.newline = newline
@@ -484,6 +486,7 @@ def _AnalyzeSolutionSpace(initial_state):
   count = 0
   seen = set()
   line_splits = {}
+  required_splits = {}
   p_queue = []
 
   # Insert start element.
@@ -510,6 +513,8 @@ def _AnalyzeSolutionSpace(initial_state):
     if before_seen_count == len(seen):
       continue
     if _HasBetterState(node.state, line_splits):
+      continue
+    if _IsLeftBehind(node, required_splits):
       continue
 
     # FIXME(morbo): Add a 'decision' element?
@@ -629,6 +634,48 @@ def _HasBetterState(state, line_splits):
   if any(all(map(operator.le, splits, current)) for splits in earlier):
     return True
   earlier.append(current)
+  return False
+
+
+def _IsLeftBehind(node, required_splits):
+  """Return whether an earlier state is already past a required line break.
+
+  Every layout continues in the same way after a break that does not depend on
+  the column. An earlier state has no higher penalty, so with the same brackets
+  around the break and no more splits in them it is at least as good.
+
+  Arguments:
+    node: (_StateNode) The node to check.
+    required_splits: (dict) The states just after a required break directly
+      inside each opening bracket. The state is added if it is one of them.
+  """
+  state = node.state
+  if not state.next_token:
+    return False
+
+  current = state.next_token.previous_token
+  element = state.next_token.element
+  depth = len(state.stack) - state.next_token.ClosesScope()
+  while element:
+    opening = element.opening_bracket
+    # The indent of a bracket is not settled before its first element.
+    if any(opening is not current and
+           state.next_token.index < ahead.next_token.index and
+           ahead.HasNoWorseBrackets(state, depth)
+           for ahead in required_splits.get(opening, ())):
+      return True
+    element = opening.element
+    depth -= 1
+
+  if (node.newline and current.element and not current.ClosesScope() and
+      node.previous.state.MustSplitAtAnyColumn()):
+    depth = len(state.stack) - current.OpensScope()
+    opening = current.element.opening_bracket
+    required_splits[opening] = [state] + [
+        other for other in required_splits.get(opening, ())
+        if other.next_token.index > state.next_token.index or
+        not state.HasNoWorseBrackets(other, depth)
+    ]
   return False
 
 
@@ -869,9 +916,7 @@ def _SingleOrMergedLines(lines):
   last_was_merged = False
   while index < len(lines):
     if not lines[index].is_verbatim and line_joiner.CanMergeMultipleLines(
-        lines[index:], last_was_merged):
-      # TODO(morbo): This splice is potentially very slow. Come up with a more
-      # performance-friendly way of determining if two lines can be merged.
+        lines[index:index + 3], last_was_merged):
       next_line = lines[index + 1]
       for tok in next_line.tokens:
         lines[index].AppendToken(tok)

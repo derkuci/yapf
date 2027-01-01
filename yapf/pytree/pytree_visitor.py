@@ -56,15 +56,10 @@ class PyTreeVisitor(object):
 
   def Visit(self, node):
     """Visit a node."""
-    method = 'Visit_{0}'.format(pytree_utils.NodeName(node))
-    if hasattr(self, method):
-      # Found a specific visitor for this node
-      getattr(self, method)(node)
-    else:
-      if isinstance(node, pytree.Leaf):
-        self.DefaultLeafVisit(node)
-      else:
-        self.DefaultNodeVisit(node)
+    default = (
+        self.DefaultLeafVisit
+        if isinstance(node, pytree.Leaf) else self.DefaultNodeVisit)
+    getattr(self, 'Visit_' + pytree_utils.NodeName(node), default)(node)
 
   def DefaultNodeVisit(self, node):
     """Default visitor for Node: visits the node's children depth-first.
