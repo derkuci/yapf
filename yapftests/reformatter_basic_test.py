@@ -2024,6 +2024,23 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
     llines = yapf_test_helper.ParseAndUnwrap(code)
     self.assertCodeEqual(code, reformatter.Reformat(llines))
 
+  def testCommentAfterOpeningBracket(self):
+    """A comment after the bracket of a call does not split the target."""
+    self.addCleanup(style.SetGlobalStyle, style.CreateYapfStyle())
+    style.SetGlobalStyle(
+        style.CreateStyleFromConfig('{based_on_style: pep8, column_limit: 60,'
+                                    ' split_before_first_argument: true}'))
+    unformatted_code = textwrap.dedent("""\
+        (src,obj) = self._compile(  # note
+            body, headers, include_dirs, lang)
+    """)
+    expected_formatted_code = textwrap.dedent("""\
+        (src, obj) = self._compile(  # note
+            body, headers, include_dirs, lang)
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(unformatted_code)
+    self.assertCodeEqual(expected_formatted_code, reformatter.Reformat(llines))
+
   def testOverColumnLimit(self):
     unformatted_code = textwrap.dedent("""\
         class Test:

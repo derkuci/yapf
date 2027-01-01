@@ -34,6 +34,8 @@
   and ignore trailing commas in tuples and imports.
 - With `DISABLE_SPLIT_LIST_WITH_COMMENT`, still put each element on its own line
   when a comment follows the ending comma.
+- Format statements with a comment right after an opening bracket. Some were left
+  unformatted or split in another place, such as the assignment target.
 - Avoid extra spaces in `-await x` and `lambda x, y,: x` while preserving the
   space in `6 .real` and `table[row, :]`.
 - Preserve statements with backslash continuations and lines containing only

@@ -214,6 +214,10 @@ class FormatDecisionState(object):
     if current.must_break_before:
       return SPLIT_HARD
 
+    if current.is_comment and not current.can_break_before:
+      # A trailing comment stays on the line of the previous token.
+      return SPLIT_NONE
+
     if not previous:
       return SPLIT_NONE
 
