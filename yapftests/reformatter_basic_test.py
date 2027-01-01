@@ -2004,6 +2004,26 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
     llines = yapf_test_helper.ParseAndUnwrap(code)
     self.assertCodeEqual(code, reformatter.Reformat(llines))
 
+  def testTrailingCommaBeforeComment(self):
+    """A comment after the ending comma does not hide the comma."""
+    self.addCleanup(style.SetGlobalStyle, style.CreateYapfStyle())
+    config = style.CreateYapfStyle()
+    config['DISABLE_SPLIT_LIST_WITH_COMMENT'] = True
+    style.SetGlobalStyle(config)
+    code = textwrap.dedent("""\
+        pairs = (
+            ('first', 1),
+            ('second', 2),  # comment
+        )
+        names = [
+            first,
+            second,
+            # comment
+        ]
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(code)
+    self.assertCodeEqual(code, reformatter.Reformat(llines))
+
   def testOverColumnLimit(self):
     unformatted_code = textwrap.dedent("""\
         class Test:

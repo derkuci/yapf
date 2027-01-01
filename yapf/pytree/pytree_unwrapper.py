@@ -461,7 +461,9 @@ def _DetermineMustSplitAnnotation(node):
   """
 
   def EndsWithComma():
-    return node.children[-1].type == grammar_token.COMMA
+    types = (child.type for child in reversed(node.children))
+    last = next(kind for kind in types if kind != grammar_token.COMMENT)
+    return last == grammar_token.COMMA
 
   def SplitArguments():
     return (style.Get('SPLIT_ARGUMENTS_WHEN_COMMA_TERMINATED') and
