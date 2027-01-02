@@ -36,12 +36,13 @@ The rationale for this is that YAPF was initially developed at Google where
 these two exceptions are still part of the internal Python style guide.
 
 ## Getting started
-YAPF supports using tox 3 for creating a local dev environment, testing, and
-building redistributables. See [HACKING.md](HACKING.md) for more info.
+Create a local development environment with tox 4:
 
 ```bash
-$ pipx run --spec='tox<4' tox --devenv .venv
+$ pipx run tox devenv .venv
 ```
+
+See [HACKING.md](HACKING.md) for testing and building distributions.
 
 ## Small print
 

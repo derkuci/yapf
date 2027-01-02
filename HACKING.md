@@ -14,44 +14,40 @@ $ pipx run --spec=${PWD} --no-cache yapf -m -i $(git diff --name-only @{upstream
 
 ## Testing and building redistributables locally
 
-YAPF uses tox 3 to test against multiple python versions and to build redistributables.
-
-Tox will opportunistically use pyenv environments when available.
-To configure pyenv run the following in bash:
+YAPF's test suite runs with tox 3.28 or tox 4 without additional plugins.
+To install all supported Python versions with pyenv, run:
 
 ```bash
-$ xargs -t -n1 pyenv install  < .python-version
+$ xargs -n1 pyenv install -s < .python-version
 ```
 
-Test against all supported Python versions that are currently installed:
+Test against the supported Python versions available on your PATH:
+
 ```bash
-$ pipx run --spec='tox<4' tox
+$ pipx run tox --skip-missing-interpreters
 ```
 
-Build and test the sdist and wheel against your default Python environment. The redistributables will be in the `dist` directory.
+To test a single version, use e.g. `tox -e py39` for Python 3.9.
+
+Build the source distribution and wheel in `dist/`, then test each one:
+
 ```bash
-$ pipx run --spec='tox<4' tox -e bdist_wheel -e sdist
+$ pipx run build
+$ pipx run tox -e py --installpkg dist/yapf-*.tar.gz
+$ pipx run tox -e py --installpkg dist/yapf-*.whl
 ```
 
 ## Releasing a new version
 
-1. Install all expected pyenv environements
+1. Install all supported Python versions as described above and run the full
+   test matrix without skipping missing interpreters:
     ```bash
-    $ xargs -t -n1 pyenv install  < .python-version
-    ```
-
-1. Run tests against Python 3.7 - 3.11 with
-    ```bash
-    $ pipx run --spec='tox<4' tox
+    $ pipx run tox
     ```
 
 1. Bump version in `yapf/_version.py`.
 
-1. Build and test redistributables
-
-    ```bash
-    $ pipx run --spec='tox<4' tox -e bdist_wheel -e sdist
-    ```
+1. Build and test the source distribution and wheel as described above.
 
 1. Check that it looks OK.
    1. Install it onto a virtualenv,
