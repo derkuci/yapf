@@ -56,7 +56,8 @@ version = { attr = "yapf._version.__version__" }
 
 [tool.setuptools.packages.find]
 where = [".", 'third_party']
-include = ["yapf*", 'yapftests*']
+include = ['yapf*']
+exclude = ['yapftests*']
 
 [tool.setuptools.package-data]
 yapf_third_party = [
