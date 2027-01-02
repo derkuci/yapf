@@ -217,6 +217,10 @@ class FormatDecisionState(object):
     if not previous:
       return SPLIT_NONE
 
+    if current.is_comment and previous.end_lineno == current.lineno:
+      # A trailing comment stays on the line of the previous token.
+      return SPLIT_NONE
+
     if style.Get('SPLIT_ALL_COMMA_SEPARATED_VALUES') and previous.value == ',':
       if (subtypes.COMP_FOR in current.subtypes or
           subtypes.LAMBDEF in current.subtypes):
@@ -1173,7 +1177,13 @@ class FormatDecisionState(object):
     """Check if the container can fit on its starting line."""
     if opening is self.next_token.previous_token:
       return self._FitsThroughClosingBrackets(opening.matching_bracket)
-    return (opening.matching_bracket.total_length - opening.total_length +
+    offset = opening.total_length
+    first = opening.next_token
+    if first.is_comment:
+      while first.is_comment:
+        first = first.next_token
+      offset = first.total_length - len(first.value)
+    return (opening.matching_bracket.total_length - offset +
             self.stack[-1].indent) <= self.column_limit
 
   def _HasDeepIndentation(self, opening):

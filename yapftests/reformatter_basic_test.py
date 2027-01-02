@@ -2004,6 +2004,74 @@ xxxxxxxxxxx, yyyyyyyyyyyy, vvvvvvvvv)
     llines = yapf_test_helper.ParseAndUnwrap(code)
     self.assertCodeEqual(code, reformatter.Reformat(llines))
 
+  def testTrailingCommaBeforeComment(self):
+    """A comment after the ending comma does not hide the comma."""
+    self.addCleanup(style.SetGlobalStyle, style.CreateYapfStyle())
+    config = style.CreateYapfStyle()
+    config['DISABLE_SPLIT_LIST_WITH_COMMENT'] = True
+    style.SetGlobalStyle(config)
+    code = textwrap.dedent("""\
+        pairs = (
+            ('first', 1),
+            ('second', 2),  # comment
+        )
+        names = [
+            first,
+            second,
+            # comment
+        ]
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(code)
+    self.assertCodeEqual(code, reformatter.Reformat(llines))
+
+  def testStandaloneCommentAfterUnaryOperator(self):
+    code = textwrap.dedent("""\
+        x = (not
+             # note
+             enabled)
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(code)
+    self.assertCodeEqual(code, reformatter.Reformat(llines))
+
+  def testCommentAfterOpeningBracket(self):
+    """A comment after the bracket of a call does not split the target."""
+    self.addCleanup(style.SetGlobalStyle, style.CreateYapfStyle())
+    style.SetGlobalStyle(
+        style.CreateStyleFromConfig('{based_on_style: pep8, column_limit: 60,'
+                                    ' split_before_first_argument: true}'))
+    unformatted_code = textwrap.dedent("""\
+        (src,obj) = self._compile(  # note
+            body, headers, include_dirs, lang)
+    """)
+    expected_formatted_code = textwrap.dedent("""\
+        (src, obj) = self._compile(  # note
+            body, headers, include_dirs, lang)
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(unformatted_code)
+    self.assertCodeEqual(expected_formatted_code, reformatter.Reformat(llines))
+
+  def testCommentWidthAfterOpeningBracket(self):
+    """Only split the arguments if their own line exceeds the limit."""
+    self.addCleanup(style.SetGlobalStyle, style.CreateYapfStyle())
+    config = style.CreatePEP8Style()
+    config['COLUMN_LIMIT'] = 25
+    config['SPLIT_ALL_TOP_LEVEL_COMMA_SEPARATED_VALUES'] = True
+    config['DISABLE_SPLIT_LIST_WITH_COMMENT'] = True
+    style.SetGlobalStyle(config)
+    code = textwrap.dedent("""\
+        f(  # note
+            first, second, third)
+        f(  # note
+            # description
+            first, second, third)
+        f(  # note
+            first,
+            second,
+            fourth)
+    """)
+    llines = yapf_test_helper.ParseAndUnwrap(code)
+    self.assertCodeEqual(code, reformatter.Reformat(llines))
+
   def testOverColumnLimit(self):
     unformatted_code = textwrap.dedent("""\
         class Test:

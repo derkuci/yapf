@@ -2,7 +2,7 @@
 # All notable changes to this project will be documented in this file.
 # This project adheres to [Semantic Versioning](http://semver.org/).
 
-## (2701.1) UNRELEASED
+## (2701.1)
 ### Added
 - Support Python 3.12–3.15 syntax: type parameters, defaults and the `type`
   statement (PEPs 695 and 696), full expressions in f-strings (PEP 701),
@@ -32,6 +32,12 @@
 - With `SPLIT_ARGUMENTS_WHEN_COMMA_TERMINATED`, put each argument on its own
   line even with comments or nested brackets. Keep lambda parameters together
   and ignore trailing commas in tuples and imports.
+- With `DISABLE_SPLIT_LIST_WITH_COMMENT`, still put each element on its own line
+  when a comment follows the ending comma.
+- Format statements with a comment right after an opening bracket. Some were left
+  unformatted or split in another place, such as the assignment target.
+- Ignore comments after the opening bracket when checking whether the arguments
+  fit on one line.
 - Avoid extra spaces in `-await x` and `lambda x, y,: x` while preserving the
   space in `6 .real` and `table[row, :]`.
 - Preserve statements with backslash continuations and lines containing only
